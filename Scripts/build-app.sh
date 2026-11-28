@@ -9,7 +9,7 @@ cd "$ROOT"
 
 CONF="${1:-debug}"
 source "$ROOT/Scripts/app-identity.sh"
-APP_DISPLAY_NAME="${CODA_APP_DISPLAY_NAME:-$APP_NAME}"
+APP_DISPLAY_NAME="${APP_DISPLAY_NAME:-$APP_NAME}"
 BUNDLE_ID="${CODA_BUILD_BUNDLE_ID:-$BUNDLE_ID}"
 # Version resolution: environment > version.env > defaults.
 ENV_MARKETING_VERSION="${MARKETING_VERSION:-}"
