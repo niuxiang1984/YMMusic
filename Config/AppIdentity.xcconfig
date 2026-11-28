@@ -1,6 +1,7 @@
 // Shared product identity. Do not put signing credentials in this file.
-CODA_APP_NAME = Coda
-CODA_BUNDLE_IDENTIFIER = wow.caicai.coda
+CODA_APP_NAME = YimiMusic
+CODA_APP_DISPLAY_NAME = Yimi Music
+CODA_BUNDLE_IDENTIFIER = com.yimi.music
 CODA_DEVELOPMENT_BUNDLE_IDENTIFIER = $(CODA_BUNDLE_IDENTIFIER).dev
-CODA_REPOSITORY = Wow-CaiCai/Coda
-CODA_DEVELOPER_NAME = Wow-CaiCai
+CODA_REPOSITORY = niuxiang1984/YMMusic
+CODA_DEVELOPER_NAME = Yimi
