@@ -55,8 +55,8 @@ struct AboutSections<LicensesRoute: Hashable>: View {
             Text("关于")
         } footer: {
             VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-                Text("Coda 以 GNU AGPL v3.0 开源，使用并参考了多个开源项目。")
-                Text("Coda 是非官方的第三方客户端，与各音乐平台无关。音乐内容与数据均来自当前选择的音乐平台，版权归原权利人所有。")
+                Text("Yimi Music 以 GNU AGPL v3.0 开源，使用并参考了多个开源项目。")
+                Text("Yimi Music 是非官方的第三方客户端，与各音乐平台无关。音乐内容与数据均来自当前选择的音乐平台，版权归原权利人所有。")
             }
         }
     }
@@ -184,7 +184,7 @@ struct OpenSourceLicensesView: View {
         Form {
             Group {
                 Section {
-                    documentRow(.license, title: "Coda", license: "GNU AGPL v3.0")
+                    documentRow(.license, title: "Yimi Music", license: "GNU AGPL v3.0")
                     documentRow(.copying, title: "GNU GPL v3.0", license: "LGPL 引用的通用条款")
                     documentRow(.thirdPartyNotices, title: "第三方声明", license: "完整的引用说明与修改记录")
                 } header: {

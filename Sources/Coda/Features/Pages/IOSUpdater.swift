@@ -96,7 +96,7 @@ final class IOSUpdater: NSObject, ObservableObject {
             openReleasePage(release)
             return
         }
-        pendingDownloadFilename = "Coda-\(release.version).ipa"
+        pendingDownloadFilename = "YimiMusic-\(release.version).ipa"
         phase = .downloading(0)
         Task {
             do {
@@ -236,7 +236,7 @@ struct IOSUpdaterSheet: View {
                 Image(systemName: "square.and.arrow.down.fill")
                     .font(.system(size: 40)).foregroundStyle(Theme.accent)
                 Text("下载完成").font(Theme.Typography.cardTitle)
-                Text("已保存到「文件」App ▸ 我的 iPhone ▸ Coda。用下方按钮直接导入签名工具（全能签 / ESign 等），或在「文件」里手动打开。")
+                Text("已保存到「文件」App ▸ 我的 iPhone ▸ Yimi Music。用下方按钮直接导入签名工具（全能签 / ESign 等），或在「文件」里手动打开。")
                     .font(Theme.Typography.caption).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 primaryButton("导入到签名工具") { updater.share(url) }
