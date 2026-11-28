@@ -5,7 +5,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   APP_NAME: Coda
@@ -186,18 +186,15 @@ jobs:
             > dist/altstore.json
           cat dist/altstore.json
 
-      - name: Create GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          ASSETS=("dist/$APP_NAME-$VERSION.zip" "dist/$APP_NAME-iOS-$VERSION.ipa" dist/altstore.json)
-          [ -f dist/appcast.xml ] && ASSETS+=(dist/appcast.xml)
-          # Re-tagging a version replaces its earlier release instead of failing.
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release delete "$GITHUB_REF_NAME" --yes
-          fi
-          gh release create "$GITHUB_REF_NAME" \
-            --title "$APP_NAME $VERSION" \
-            --notes-file "$RUNNER_TEMP/notes.md" \
-            "${ASSETS[@]}"
+      # 不发布 GitHub Release：产物只作为 Actions 工件保留，仓库页面上不出现
+      # Releases 条目和下载附件。需要时从 Actions 运行页面下载。
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-${{ env.VERSION }}
+          path: |
+            dist/*.zip
+            dist/*.ipa
+          if-no-files-found: error
+          retention-days: 90
 
