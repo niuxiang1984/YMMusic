@@ -1,14 +1,14 @@
 import Foundation
 
-enum CodaPaths {
+enum YimiPaths {
     static var applicationSupport: URL {
         #if DEBUG
-        if let path = Bundle.main.object(forInfoDictionaryKey: "CodaTestingDirectory") as? String {
+        if let path = Bundle.main.object(forInfoDictionaryKey: "YimiMusicTestingDirectory") as? String {
             return URL(fileURLWithPath: path, isDirectory: true)
         }
         #endif
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(CodaIdentity.namespace, isDirectory: true)
+            .appendingPathComponent(YimiIdentity.namespace, isDirectory: true)
     }
 
     static var imageCache: URL {
@@ -16,13 +16,13 @@ enum CodaPaths {
         if isOfflineUITest { return applicationSupport.appendingPathComponent("images", isDirectory: true) }
         #endif
         return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(CodaIdentity.namespace + "/images", isDirectory: true)
+            .appendingPathComponent(YimiIdentity.namespace + "/images", isDirectory: true)
     }
 
     static var isOfflineUITest: Bool {
         #if DEBUG
-        return Bundle.main.object(forInfoDictionaryKey: "CodaTestingDirectory") is String
-            && Bundle.main.object(forInfoDictionaryKey: "CodaOfflineUITest") as? Bool == true
+        return Bundle.main.object(forInfoDictionaryKey: "YimiMusicTestingDirectory") is String
+            && Bundle.main.object(forInfoDictionaryKey: "YimiMusicOfflineUITest") as? Bool == true
         #else
         return false
         #endif
@@ -30,7 +30,7 @@ enum CodaPaths {
 
     static var networkCache: URL {
         if isOfflineUITest { return applicationSupport.appendingPathComponent("network-cache") }
-        let identifier = CodaIdentity.namespace
+        let identifier = YimiIdentity.namespace
         return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(identifier, isDirectory: true)
     }

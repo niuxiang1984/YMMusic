@@ -74,7 +74,7 @@ final class CustomSourcesPresentation: ObservableObject {
 }
 
 /// Settings → 自定义音源: scripts the user imports in the LX Music custom-source
-/// format. Coda ships none; enabled scripts are tried, top to bottom, before
+/// format. Yimi Music ships none; enabled scripts are tried, top to bottom, before
 /// the platform accounts when a track cannot play on its own platform.
 struct CustomSourcesSection: View {
     @ObservedObject private var store = CustomSourceStore.shared

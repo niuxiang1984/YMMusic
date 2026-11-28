@@ -21,7 +21,7 @@ enum ReleaseChecker {
     }
 
     static func latest() async throws -> Release {
-        var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(CodaIdentity.releaseRepository)/releases/latest")!)
+        var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(YimiIdentity.releaseRepository)/releases/latest")!)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 15
         let (data, response) = try await URLSession.shared.data(for: request)

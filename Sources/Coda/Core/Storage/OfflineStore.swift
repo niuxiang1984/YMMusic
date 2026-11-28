@@ -4,7 +4,7 @@ import Foundation
 /// file arrives whole from a finished transfer, is verified in a staging
 /// directory and only then becomes playable.
 actor OfflineStore {
-    static let shared = OfflineStore(directory: CodaPaths.applicationSupport.appendingPathComponent("Offline", isDirectory: true))
+    static let shared = OfflineStore(directory: YimiPaths.applicationSupport.appendingPathComponent("Offline", isDirectory: true))
 
     nonisolated let directory: URL
     private let minimumFreeBytes: Int64

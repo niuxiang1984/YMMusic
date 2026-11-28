@@ -14,7 +14,7 @@ import Foundation
 //     playback-quality one must not overwrite it, whichever order they land in.
 //
 // Every case runs against a temporary directory; the real
-// `~/Library/Application Support/Coda/Analysis` is never touched.
+// `~/Library/Application Support/com.yimi.music/Analysis` is never touched.
 
 @Suite struct AnalysisStoreTests {
 

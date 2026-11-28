@@ -10,7 +10,7 @@ struct KugouLibraryLiveTests {
     @Test func readsCloudHistoryRankingCapacityAndValidatesOneCompleteDownload() async throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/security")
-        process.arguments = ["find-generic-password", "-s", "wow.caicai.coda.music-accounts", "-a", "beans.kugou.auth.v2", "-w"]
+        process.arguments = ["find-generic-password", "-s", "com.yimi.music.music-accounts", "-a", "beans.kugou.auth.v2", "-w"]
         let pipe = Pipe(); process.standardOutput = pipe; process.standardError = Pipe()
         try process.run()
         let raw = pipe.fileHandleForReading.readDataToEndOfFile(); process.waitUntilExit()
@@ -49,7 +49,7 @@ struct KugouLibraryLiveTests {
         let (_, resource) = try #require(found)
         let (audio, response) = try await URLSession.shared.data(from: resource.url)
         #expect((response as? HTTPURLResponse)?.statusCode == 200)
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("coda-kugou-audit-\(UUID()).\(resource.descriptor.identity.format.rawValue)")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("yimi-kugou-audit-\(UUID()).\(resource.descriptor.identity.format.rawValue)")
         defer { try? FileManager.default.removeItem(at: file) }
         try audio.write(to: file)
         try OfflineAudioValidator.validate(url: file, descriptor: resource.descriptor)

@@ -29,9 +29,9 @@ import tempfile
 import time
 
 root, identity, bundle_id = sys.argv[1:]
-source = root + '/.build/app/Coda.app'
-destination = '/Applications/Coda Dev.app'
-process_pattern = '^/Applications/Coda Dev.app/Contents/MacOS/Coda$'
+source = root + '/.build/app/YimiMusic.app'
+destination = '/Applications/Yimi Music Dev.app'
+process_pattern = '^/Applications/Yimi Music Dev.app/Contents/MacOS/YimiMusic$'
 
 def run(*args, **kwargs):
     return subprocess.run(args, check=True, **kwargs)
@@ -42,8 +42,8 @@ def running():
 def executable_hash(bundle):
     # Re-signing changes the Mach-O signature, so compare unsigned copies.
     with tempfile.TemporaryDirectory() as temporary:
-        binary = temporary + '/Coda'
-        shutil.copy2(bundle + '/Contents/MacOS/Coda', binary)
+        binary = temporary + '/Yimi Music'
+        shutil.copy2(bundle + '/Contents/MacOS/YimiMusic', binary)
         run('codesign', '--remove-signature', binary)
         with open(binary, 'rb') as stream:
             return hashlib.sha256(normalize_linkedit(bytearray(stream.read()))).hexdigest()
@@ -73,15 +73,15 @@ def normalize_linkedit(data):
         slice_at(0)
     return bytes(data)
 
-with tempfile.TemporaryDirectory(prefix='.coda-dev-', dir='/Applications') as temporary:
-    staged = temporary + '/Coda Dev.app'
+with tempfile.TemporaryDirectory(prefix='.yimi-dev-', dir='/Applications') as temporary:
+    staged = temporary + '/Yimi Music Dev.app'
     backup = temporary + '/previous.app'
     shutil.copytree(source, staged, symlinks=True)
     plist = staged + '/Contents/Info.plist'
     with open(plist, 'rb') as stream:
         info = plistlib.load(stream)
-    info.update(CFBundleIdentifier=bundle_id, CFBundleName='Coda Dev',
-                CFBundleDisplayName='Coda Dev')
+    info.update(CFBundleIdentifier=bundle_id, CFBundleName='Yimi Music Dev',
+                CFBundleDisplayName='Yimi Music Dev')
     with open(plist, 'wb') as stream:
         plistlib.dump(info, stream)
     run('codesign', '--force', '--deep', '--sign', identity, staged)
@@ -121,6 +121,6 @@ with tempfile.TemporaryDirectory(prefix='.coda-dev-', dir='/Applications') as te
         raise
     if was_running:
         run('open', destination)
-    print('Installed Coda Dev; identifier, certificate signature and executable verified.')
+    print('Installed Yimi Music Dev; identifier, certificate signature and executable verified.')
     print(requirement.strip())
 PY

@@ -2437,7 +2437,7 @@ final class QQMusicAPI {
         guard let credential = currentAuth.collectionCredential, credential.encryptedID.isEmpty else {
             return currentAuth.collectionCredential
         }
-        // Web sessions saved by older Coda versions did not retain encryptUin.
+        // Web sessions saved by older Yimi Music versions did not retain encryptUin.
         let url = "https://c.y.qq.com/rsc/fcgi-bin/fcg_get_profile_homepage.fcg?cid=205360838&ct=20&userid=0&reqfrom=1&reqtype=0&format=json"
         let json = try? await get(url, cookie: credential.cookie)
         try Task.checkCancellation()

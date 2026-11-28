@@ -52,7 +52,7 @@ final class CustomSourceStore: ObservableObject {
     }
 
     static let maximumScriptSize = 5 * 1024 * 1024
-    private static let log = Logger(subsystem: "wow.caicai.coda", category: "custom-source")
+    private static let log = Logger(subsystem: "com.yimi.music", category: "custom-source")
 
     @Published private(set) var sources: [CustomSource] = []
     @Published private(set) var statuses: [String: Status] = [:]
@@ -62,7 +62,7 @@ final class CustomSourceStore: ObservableObject {
     private var loading: [String: Task<LXScriptRuntime.Capabilities, Error>] = [:]
     private let fileURL: URL
 
-    init(fileURL: URL = CodaDirectories.applicationSupport("CustomSources").appendingPathComponent("sources.json")) {
+    init(fileURL: URL = YimiDirectories.applicationSupport("CustomSources").appendingPathComponent("sources.json")) {
         self.fileURL = fileURL
         if let data = try? Data(contentsOf: fileURL),
            let stored = try? JSONDecoder().decode([CustomSource].self, from: data) {

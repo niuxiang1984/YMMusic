@@ -6,7 +6,7 @@ import Security
 enum SyncDeviceIdentity {
     private static let cache = Cache()
 
-    static func load(service: String = CodaIdentity.keychainService("sync-device")) async throws -> UUID {
+    static func load(service: String = YimiIdentity.keychainService("sync-device")) async throws -> UUID {
         try await cache.load(service: service)
     }
 

@@ -143,7 +143,7 @@ final class KugouMusicAuth: ObservableObject {
     }
 
     private static var defaultMid: String {
-        calculateMid(seed: "coda-kugou")
+        calculateMid(seed: "yimi-kugou")
     }
 
     private static func calculateMid(seed: String) -> String {

@@ -204,7 +204,7 @@ final class QishuiMusicAPI: ObservableObject {
         destination.scheme = "https"
         destination.host = "bff-pc.qishui.com"
         destination.path = "/light/invoke/scan_login"
-        destination.queryItems = [.init(name: "token", value: token), .init(name: "os", value: "Windows"), .init(name: "computer_name", value: "Coda Dev")]
+        destination.queryItems = [.init(name: "token", value: token), .init(name: "os", value: "Windows"), .init(name: "computer_name", value: "Yimi Music Dev")]
         // A token containing '+' must round-trip through form-style URL parsers.
         destination.percentEncodedQuery = destination.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         guard let url = destination.url else { throw QishuiError.invalidResponse }
@@ -1093,7 +1093,7 @@ final class QishuiMusicAPI: ObservableObject {
         guard JSONSerialization.isValidJSONObject(entry) else { return }
         diagnosticEvents.append(entry)
         diagnosticEvents = Array(diagnosticEvents.suffix(60))
-        let url = CodaPaths.applicationSupport.appendingPathComponent("Diagnostics/qishui-login.json")
+        let url = YimiPaths.applicationSupport.appendingPathComponent("Diagnostics/qishui-login.json")
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONSerialization.data(withJSONObject: ["events": diagnosticEvents], options: [.prettyPrinted, .sortedKeys]).write(to: url, options: .atomic)

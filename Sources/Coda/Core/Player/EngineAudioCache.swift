@@ -39,7 +39,7 @@ actor EngineAudioCache {
     private let inUse = OSAllocatedUnfairLock(initialState: Set<String>())
 
     private init() {
-        directory = CodaDirectories.caches("Audio")
+        directory = YimiDirectories.caches("Audio")
         if UserDefaults.standard.object(forKey: SettingsManager.Keys.audioCacheLimit) != nil {
             limitBytes = Int64(UserDefaults.standard
                 .integer(forKey: SettingsManager.Keys.audioCacheLimit))

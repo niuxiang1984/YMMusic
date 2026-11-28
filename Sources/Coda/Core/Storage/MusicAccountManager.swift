@@ -131,7 +131,7 @@ final class MusicAccountManager: ObservableObject {
         guard !accounts.isEmpty else { throw TransferError.empty }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(LoginTransfer(format: "coda-login", version: 1, accounts: accounts))
+        let data = try encoder.encode(LoginTransfer(format: "yimi-music-login", version: 1, accounts: accounts))
         return String(decoding: data, as: UTF8.self)
     }
 
@@ -139,7 +139,7 @@ final class MusicAccountManager: ObservableObject {
     static func decodeLoginTransfer(_ text: String) throws -> LoginTransfer {
         guard text.utf8.count <= 5_000_000,
               let transfer = try? JSONDecoder().decode(LoginTransfer.self, from: Data(text.utf8)),
-              transfer.format == "coda-login", transfer.version == 1,
+              transfer.format == "yimi-music-login", transfer.version == 1,
               !transfer.accounts.isEmpty, transfer.accounts.count <= 100 else { throw TransferError.invalid }
         return transfer
     }

@@ -10,7 +10,7 @@ struct AppAboutInfo {
     let repository: String
     let developer: String
 
-    init(bundle: Bundle = .main, repository: String = CodaIdentity.releaseRepository) {
+    init(bundle: Bundle = .main, repository: String = YimiIdentity.releaseRepository) {
         let info = bundle.infoDictionary ?? [:]
         func value(_ key: String) -> String? {
             (info[key] as? String).map { $0.trimmingCharacters(in: .whitespaces) }.flatMap { $0.isEmpty ? nil : $0 }
@@ -19,8 +19,8 @@ struct AppAboutInfo {
         name = value("CFBundleDisplayName") ?? value("CFBundleName") ?? Self.repositoryName(repository)
         version = value("CFBundleShortVersionString") ?? "dev"
         build = value("CFBundleVersion") ?? "—"
-        commit = value("CodaGitCommit").flatMap { $0 == "unknown" ? nil : $0 }
-        developer = value("CodaDeveloperName") ?? Self.repositoryOwner(repository)
+        commit = value("YimiMusicGitCommit").flatMap { $0 == "unknown" ? nil : $0 }
+        developer = value("YimiMusicDeveloperName") ?? Self.repositoryOwner(repository)
     }
 
     var repositoryURL: URL? { URL(string: "https://github.com/\(repository)") }

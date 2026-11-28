@@ -11,7 +11,7 @@ struct CustomSourceTests {
      * @name Fixture Source
      * @description For tests
      * @version 1.2.0
-     * @author Coda
+     * @author Yimi Music
      */
     const { EVENT_NAMES, on, send, utils } = globalThis.lx
     on(EVENT_NAMES.request, ({ source, action, info }) => new Promise((resolve, reject) => {
@@ -36,7 +36,7 @@ struct CustomSourceTests {
         let header = CustomSourceStore.header(of: Self.script)
         #expect(header["name"] == "Fixture Source")
         #expect(header["version"] == "1.2.0")
-        #expect(header["author"] == "Coda")
+        #expect(header["author"] == "Yimi Music")
         #expect(CustomSourceStore.header(of: "const a = 1 /* @name Late */").isEmpty)
     }
 

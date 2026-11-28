@@ -63,7 +63,7 @@ final class DownloadManager: ObservableObject {
                                       transport: BackgroundDownloadTransport(inbox: root.appendingPathComponent("inbox")),
                                       accountScope: AccountStore.shared.offlineScope)
         manager.observeForeground()
-        if !CodaPaths.isOfflineUITest { manager.monitorNetwork() }
+        if !YimiPaths.isOfflineUITest { manager.monitorNetwork() }
         Task { await manager.start() }
         return manager
     }()
@@ -1060,7 +1060,7 @@ final class DownloadManager: ObservableObject {
             let value = DownloadNetworkState(connected: path.status == .satisfied, expensive: path.isExpensive, constrained: path.isConstrained)
             Task { @MainActor in self?.setNetwork(value) }
         }
-        monitor.start(queue: DispatchQueue(label: "wow.caicai.coda.download-network"))
+        monitor.start(queue: DispatchQueue(label: "com.yimi.music.download-network"))
         self.monitor = monitor
     }
 

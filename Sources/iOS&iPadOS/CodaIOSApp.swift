@@ -2,7 +2,7 @@ import SwiftUI
 import CodaCore
 
 @main
-struct CodaIOSApp: App {
+struct YimiMusicIOSApp: App {
     @UIApplicationDelegateAdaptor(DownloadAppDelegate.self) private var downloadDelegate
     var body: some Scene {
         WindowGroup {

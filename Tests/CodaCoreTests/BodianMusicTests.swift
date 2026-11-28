@@ -181,12 +181,12 @@ private final class StaleConnectionFixture: URLProtocol, @unchecked Sendable {
         let api = fixtureAPI([
             "/api/ucenter/login/qrCode": ["code": 200, "data": ["qrCode": "70e83aa8a9ba675b"]],
             "/api/ucenter/login/qrCodeStatus": ["code": 200, "data": ["status": 3]],
-            "/api/ucenter/users/login": ["code": 200, "data": ["token": "tok", "uid": 42, "userInfo": ["uid": 42, "nickname": "Coda"]]],
+            "/api/ucenter/users/login": ["code": 200, "data": ["token": "tok", "uid": 42, "userInfo": ["uid": 42, "nickname": "Yimi Music"]]],
         ])
         let qr = try await api.qrCode()
         #expect(qr.scanURL.absoluteString == "https://bodian-oia.kuwo.cn/bodian/download.html?pageName=login_pc&pt=3&id=70e83aa8a9ba675b")
         let state = try await api.pollQRCode(qr.key)
-        #expect(state == .confirmed(["userid": "42", "token": "tok", "nickname": "Coda"]))
+        #expect(state == .confirmed(["userid": "42", "token": "tok", "nickname": "Yimi Music"]))
         #expect(!api.isLoggedIn)
         let login = try #require(BodianFixture.requests.last)
         #expect(login.httpMethod == "POST")

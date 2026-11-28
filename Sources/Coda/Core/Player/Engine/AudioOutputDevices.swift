@@ -6,7 +6,7 @@ import Foundation
 ///
 /// # Why this file exists at all
 ///
-/// Coda used to hand an `AVRoutePickerView` (`RoutePickerButton`) to the
+/// Yimi Music used to hand an `AVRoutePickerView` (`RoutePickerButton`) to the
 /// user for AirPlay. That view is a *route picker for an AVFoundation
 /// playback object*: on macOS it drives the routing of `AVPlayer` /
 /// `AVSampleBufferAudioRenderer`, which pick up the picked route through

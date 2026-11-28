@@ -18,10 +18,10 @@ final class StorageSpaceModel: ObservableObject {
         self.images = images
         let musicCaches = Self.musicCacheDirectories
         self.reader = reader ?? StorageUsageReader(
-            roots: CodaPaths.storageRoots + [images.directory, Bundle.main.bundleURL] + musicCaches,
+            roots: YimiPaths.storageRoots + [images.directory, Bundle.main.bundleURL] + musicCaches,
             imageDirectory: images.directory, musicCacheDirectories: musicCaches,
             downloadDirectory: audio.directory.appendingPathComponent("downloads"),
-            volumeURL: CodaPaths.applicationSupport, appDataLocations: Self.appDataLocations)
+            volumeURL: YimiPaths.applicationSupport, appDataLocations: Self.appDataLocations)
         self.accountScope = accountScope
     }
 
@@ -29,7 +29,7 @@ final class StorageSpaceModel: ObservableObject {
     static var musicCacheDirectories: [URL] {
         // Decrypted Qishui songs are played from the temporary folder.
         #if os(macOS)
-        [CodaDirectories.caches("Audio"), QishuiAudio.directory]
+        [YimiDirectories.caches("Audio"), QishuiAudio.directory]
         #else
         [AudioCache.shared.directory, QishuiAudio.directory]
         #endif
@@ -37,8 +37,8 @@ final class StorageSpaceModel: ObservableObject {
 
     /// Where each kind of app data lives. Paths not listed count as `.other`.
     static var appDataLocations: [AppDataLocation] {
-        let support = CodaPaths.applicationSupport
-        let network = CodaPaths.networkCache
+        let support = YimiPaths.applicationSupport
+        let network = YimiPaths.networkCache
         func at(_ kind: AppDataKind, _ base: URL, _ names: String...) -> [AppDataLocation] {
             names.map { AppDataLocation(kind: kind, url: base.appendingPathComponent($0)) }
         }

@@ -41,13 +41,13 @@ final class LXScriptRuntime: @unchecked Sendable {
 
     static let initTimeout: TimeInterval = 12
     static let callTimeout: TimeInterval = 15
-    private static let log = Logger(subsystem: "wow.caicai.coda", category: "custom-source")
+    private static let log = Logger(subsystem: "com.yimi.music", category: "custom-source")
     private static let userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
     let name: String
     var onUpdateNotice: (@Sendable (UpdateNotice) -> Void)?
 
-    private let queue = DispatchQueue(label: "wow.caicai.coda.custom-source")
+    private let queue = DispatchQueue(label: "com.yimi.music.custom-source")
     private let session: URLSession
     private let key = UUID().uuidString
     private var context: JSContext?
@@ -80,7 +80,7 @@ final class LXScriptRuntime: @unchecked Sendable {
                     continuation.resume(throwing: RuntimeError.unavailable)
                     return
                 }
-                context.name = "Coda custom source: \(name)"
+                context.name = "Yimi Music custom source: \(name)"
                 context.exceptionHandler = { [name] context, exception in
                     // Keep it readable through `context.exception`, like the default handler.
                     context?.exception = exception

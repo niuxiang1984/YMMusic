@@ -262,7 +262,7 @@ enum EngineTrace {
     static let keepFiles = 40
 
     static var directory: URL {
-        CodaDirectories.applicationSupport("seamtraces")
+        YimiDirectories.applicationSupport("seamtraces")
     }
 
     /// `+12.3456 a  fader    overlapAutomation  req=0.7500 level=0.6120 gain=0.8160`

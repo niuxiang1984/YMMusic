@@ -2365,10 +2365,10 @@ final class PlaybackEngine: @unchecked Sendable {
     private static func tapCaptureDirectoryAndStamp() -> (dir: URL, stamp: String) {
         let stamp = ISO8601DateFormatter().string(from: Date())
             .replacingOccurrences(of: ":", with: "")
-        return (CodaDirectories.applicationSupport("taps"), stamp)
+        return (YimiDirectories.applicationSupport("taps"), stamp)
     }
 
-    /// `~/Library/Application Support/Coda/taps/<stamp>-<label>.caf`.
+    /// `~/Library/Application Support/com.yimi.music/taps/<stamp>-<label>.caf`.
     private static func tapCaptureURL(label: String) -> URL {
         let (dir, stamp) = tapCaptureDirectoryAndStamp()
         return dir.appendingPathComponent("\(stamp)-\(label).caf")

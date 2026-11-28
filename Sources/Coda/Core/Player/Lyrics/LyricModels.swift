@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from youshen2/MeloX, commit a41ea0e1e1fa69fb543d827b853fe3aff5420951.
 // Source: MeloX/Core/Lyrics/LyricModels.swift
-// Adapted for integration with Coda. See ThirdPartyNotices/MeloX.md.
+// Adapted for integration with Yimi Music. See ThirdPartyNotices/MeloX.md.
 import Foundation
 
 struct LyricSyllable: Identifiable, Hashable, Sendable {

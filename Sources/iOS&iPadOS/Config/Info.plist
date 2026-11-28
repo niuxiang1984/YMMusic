@@ -19,7 +19,7 @@
         <string>audio</string>
     </array>
     <!-- Expose the app's Documents folder in the Files app (On My iPhone ▸
-         Coda) so a downloaded update IPA is findable and can be imported into
+         Yimi Music) so a downloaded update IPA is findable and can be imported into
          a signing tool. (#73, #50) -->
     <key>UIFileSharingEnabled</key>
     <true/>
@@ -33,9 +33,9 @@
     <!-- Custom keys cannot come from INFOPLIST_KEY_ build settings (Xcode only
          maps keys it knows), so they are declared here and expanded from
          Config/AppIdentity.xcconfig at build time. -->
-    <key>CodaReleaseRepository</key>
+    <key>YimiMusicReleaseRepository</key>
     <string>$(CODA_REPOSITORY)</string>
-    <key>CodaDeveloperName</key>
+    <key>YimiMusicDeveloperName</key>
     <string>$(CODA_DEVELOPER_NAME)</string>
     <!-- CarPlay is deliberately absent from this file. UISupportsCarPlay and the
          CPTemplateApplicationSceneSessionRoleApplication scene declaration are injected

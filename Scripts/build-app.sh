@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Coda with SwiftPM and wraps the product into a .app bundle.
+# Builds Yimi Music with SwiftPM and wraps the product into a .app bundle.
 # Usage: Scripts/build-app.sh [debug|release]
 set -euo pipefail
 
@@ -168,7 +168,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
     <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
-    <key>NSHumanReadableCopyright</key><string>© 2026 Coda contributors; based on Kumone © 2026 missuo</string>
+    <key>NSHumanReadableCopyright</key><string>© 2026 Yimi Music contributors; based on Kumone © 2026 missuo</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSAppTransportSecurity</key>
@@ -179,8 +179,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
     <key>SUFeedURL</key><string>$SPARKLE_FEED_URL</string>
     <key>SUPublicEDKey</key><string>$SPARKLE_PUBLIC_ED_KEY</string>
     <key>SUEnableAutomaticChecks</key><false/>
-    <key>CodaReleaseRepository</key><string>$REPO</string>
-    <key>CodaDeveloperName</key><string>$DEVELOPER_NAME</string>
+    <key>YimiMusicReleaseRepository</key><string>$REPO</string>
+    <key>YimiMusicDeveloperName</key><string>$DEVELOPER_NAME</string>
 </dict>
 </plist>
 PLIST

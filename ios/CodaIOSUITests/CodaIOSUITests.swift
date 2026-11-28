@@ -143,7 +143,7 @@ final class CodaIOSUITests: XCTestCase {
             }, object: nil)], timeout: 3)
             record("Search focused \(orientation.rawValue)", field: search)
             if search.isHittable {
-                search.typeText("Coda")
+                search.typeText("Yimi Music")
                 record("Search typing \(orientation.rawValue)", field: search)
                 search.typeText("\n")
                 XCTAssertFalse(app.keyboards.firstMatch.exists)
@@ -170,7 +170,7 @@ final class CodaIOSUITests: XCTestCase {
                     }, object: nil)], timeout: 3)
                     record("Liked focused \(orientation.rawValue)", field: playlistSearch)
                     if playlistSearch.isHittable {
-                        playlistSearch.typeText("Coda")
+                        playlistSearch.typeText("Yimi Music")
                         record("Liked typing \(orientation.rawValue)", field: playlistSearch)
                         playlistSearch.typeText("\n")
                         XCTAssertFalse(app.keyboards.firstMatch.exists)
@@ -301,7 +301,7 @@ final class CodaIOSUITests: XCTestCase {
 
         func releaseLoading() {
             CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
-                CFNotificationName(rawValue: "wow.caicai.coda.ui-tests.release-skeletons" as CFString),
+                CFNotificationName(rawValue: "com.yimi.music.ui-tests.release-skeletons" as CFString),
                 nil, nil, true)
         }
 
@@ -521,7 +521,7 @@ final class CodaIOSUITests: XCTestCase {
         let confirm = app.buttons["创建并收藏"]
         XCTAssertTrue(confirm.exists)
         XCTAssertFalse(confirm.isEnabled)
-        name.typeText("Coda regression")
+        name.typeText("Yimi Music regression")
         XCTAssertTrue(confirm.isEnabled)
         app.buttons["取消新建歌单"].tap()
         XCTAssertFalse(name.exists)

@@ -190,7 +190,7 @@ enum AlternativeLyricsAPI {
         var request = URLRequest(url: components.url!, timeoutInterval: 18)
         // Third-party requests never share the music account's cookies.
         request.httpShouldHandleCookies = false
-        request.setValue("Coda/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("YimiMusic/1.0", forHTTPHeaderField: "User-Agent")
         request.setValue(referer, forHTTPHeaderField: "Referer")
         if let body {
             request.httpMethod = "POST"

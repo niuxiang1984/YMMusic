@@ -132,7 +132,7 @@ public final class GlobalHotKeyManager {
     private var hotKeyIDCounter: UInt32 = 0
     private let kHotKeySignature = OSType(0x4B4D4E31) // 'KMN1'
     private var actionHotKeyId: [ShortcutAction: UInt32] = [:]
-    private let logger = Logger(subsystem: "Coda", category: "GlobalHotKey")
+    private let logger = Logger(subsystem: "com.yimi.music", category: "GlobalHotKey")
     
     private init() {
         let status = installEventHandler()

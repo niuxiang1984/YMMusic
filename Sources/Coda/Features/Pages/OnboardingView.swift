@@ -137,7 +137,7 @@ struct OnboardingView: View {
         #if os(macOS)
         Image(nsImage: NSApplication.shared.applicationIconImage)
         #else
-        Image("CodaLogo")
+        Image("YimiMusicLogo")
         #endif
     }
 }
@@ -155,7 +155,7 @@ struct FirstLaunchOnboarding: ViewModifier {
     func body(content: Content) -> some View {
         content
             .task {
-                guard !CodaPaths.isOfflineUITest else { return }
+                guard !YimiPaths.isOfflineUITest else { return }
                 // Existing users (saved accounts or an active session) skip the sign-in step.
                 if !completed, account.hasAuthCookie || !MusicAccountManager.shared.accounts.isEmpty {
                     completed = true

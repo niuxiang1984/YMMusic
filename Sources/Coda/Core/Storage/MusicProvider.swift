@@ -59,7 +59,7 @@ enum MusicProviderError: LocalizedError {
 /// No cookies or tokens are written to UserDefaults or logs.
 final class ProviderCredentialDefaults {
     static let shared = ProviderCredentialDefaults()
-    private let service = CodaIdentity.keychainService("music-accounts")
+    private let service = YimiIdentity.keychainService("music-accounts")
     private var query: [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] }
     private(set) var lastError: OSStatus?
     #if os(macOS)

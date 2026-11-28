@@ -3,6 +3,13 @@
 每个版本必须在此记录变更；发布流程会提取对应版本的段落，作为 GitHub Release
 正文并渲染进 Sparkle appcast 的更新说明。段落格式：`## <版本号> - <日期>`，条目必须写成单行。
 
+## 0.1.6 - 2026-11-28
+
+### 变更
+
+- 内部标识统一改名：数据目录与钥匙串命名空间改为 `com.yimi.music`（`com.yimi.music.dev`），同步仓库目录改为「Yimi Music」、仓库清单 `application` 字段改为「Yimi Music」，通知名、日志 subsystem、Info.plist 自定义键、后台下载会话标识同步改为 YimiMusic 前缀。
+- 应用内标识符 `YimiIdentity`、`YimiPaths`、`YimiDirectories`、`YimiMusicApp`、`YimiMusicIOSApp` 完成重命名；引导页 Logo 资产改为 `YimiMusicLogo`；iOS 更新页下载文件名改为 `YimiMusic-<版本>.ipa`；关于页与 Finder 简介中的版权署名改为「Yimi Music contributors」。
+
 ## 0.1.5 - 2026-11-28
 
 ### 变更

@@ -23,7 +23,7 @@ enum NeteaseAPIError: LocalizedError {
 final class NeteaseClient: @unchecked Sendable {
     static let shared: NeteaseClient = {
         #if DEBUG
-        if CodaPaths.isOfflineUITest {
+        if YimiPaths.isOfflineUITest {
             let configuration = URLSessionConfiguration.ephemeral
             configuration.protocolClasses = [OfflineUITestProtocol.self]
             return NeteaseClient(configuration: configuration)
@@ -32,13 +32,13 @@ final class NeteaseClient: @unchecked Sendable {
         return NeteaseClient()
     }()
 
-    private static let log = Logger(subsystem: "wow.caicai.coda", category: "api")
+    private static let log = Logger(subsystem: "com.yimi.music", category: "api")
     private static let userAgent =
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
 
     private static let eapiUserAgent = "NeteaseMusic 9.0.90/5038 (iPhone; iOS 16.2; zh_CN)"
     private static let deviceIDLock = NSLock()
-    private static let installationDeviceID = loadDeviceID(in: CodaPaths.applicationSupport)
+    private static let installationDeviceID = loadDeviceID(in: YimiPaths.applicationSupport)
     private let deviceID: String
 
     /// One identity per installation, shared by API requests and playback logs.
@@ -84,7 +84,7 @@ final class NeteaseClient: @unchecked Sendable {
 
         guard persistsCookies else { cookieFileURL = nil; return }
 
-        let support = cookieDirectory ?? CodaPaths.applicationSupport
+        let support = cookieDirectory ?? YimiPaths.applicationSupport
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
         let url = support.appendingPathComponent("cookies.json")
         cookieFileURL = url

@@ -51,7 +51,7 @@ struct ParsedLyrics: Hashable {
 }
 
 // The timed lyric parser handles parsing and annotation alignment.
-// This adapter only retains Coda's API response and Japanese-reading models.
+// This adapter only retains Yimi Music's API response and Japanese-reading models.
 enum LyricsParser {
     static func parseLRC(_ source: String) -> [(time: TimeInterval, text: String)] {
         TimedLyricParser.parseLRC(source).map { ($0.time, $0.text) }

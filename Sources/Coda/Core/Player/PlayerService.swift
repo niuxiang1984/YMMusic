@@ -4325,7 +4325,7 @@ final class PlayerService: ObservableObject {
     }
 
     private static var stateFileURL: URL {
-        CodaDirectories.applicationSupport().appendingPathComponent("player-state.json")
+        YimiDirectories.applicationSupport().appendingPathComponent("player-state.json")
     }
 }
 #endif

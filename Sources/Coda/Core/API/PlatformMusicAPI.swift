@@ -15,10 +15,10 @@ final class PlatformMusicAPI {
         var pendingCreated: [Int: ProviderPlaylist]? = nil
         var pendingDeleted: [String: Set<Int>]? = nil
     }
-    private let url = CodaPaths.applicationSupport.appendingPathComponent("platform-catalog.json")
+    private let url = YimiPaths.applicationSupport.appendingPathComponent("platform-catalog.json")
     private var loadedCatalog: Catalog?
     private var catalogLoad: Task<Catalog, Never>?
-    private let catalogWriter = DispatchQueue(label: "wow.caicai.coda.platform-catalog", qos: .utility)
+    private let catalogWriter = DispatchQueue(label: "com.yimi.music.platform-catalog", qos: .utility)
     private var saveTask: Task<Void, Never>?
     private var saveAfter: ContinuousClock.Instant = .now
     private var qqFMAccount: String?

@@ -1,7 +1,7 @@
 import Foundation
 
-/// The app's on-disk homes, so every store spells the `Coda/…` folder once.
-enum CodaDirectories {
+/// The app's on-disk homes, so every store spells the `com.yimi.music/…` folder once.
+enum YimiDirectories {
     /// `~/Library/Application Support/<bundle identifier>/<sub>`, created on first use.
     static func applicationSupport(_ sub: String? = nil) -> URL {
         directory(for: .applicationSupportDirectory, sub: sub)
@@ -14,7 +14,7 @@ enum CodaDirectories {
 
     private static func directory(for base: FileManager.SearchPathDirectory, sub: String?) -> URL {
         var url = FileManager.default.urls(for: base, in: .userDomainMask)[0]
-            .appendingPathComponent(CodaIdentity.namespace, isDirectory: true)
+            .appendingPathComponent(YimiIdentity.namespace, isDirectory: true)
         if let sub { url.appendPathComponent(sub, isDirectory: true) }
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url

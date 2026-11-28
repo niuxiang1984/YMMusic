@@ -33,7 +33,7 @@ final class IOSUpdater: NSObject, ObservableObject {
     /// Destination filename for the current download. Set on the main actor in
     /// `download(_:)` before the task starts, then read once from the download
     /// delegate queue — the download is single-flight, so this hand-off is safe.
-    nonisolated(unsafe) private var pendingDownloadFilename = "Coda.ipa"
+    nonisolated(unsafe) private var pendingDownloadFilename = "YimiMusic.ipa"
 
     func check(interactive: Bool) {
         // Keep a network update sheet from stealing input during transition UI tests.
@@ -89,7 +89,7 @@ final class IOSUpdater: NSObject, ObservableObject {
     }
 
     /// Non-TrollStore path: download the IPA into Documents (findable in the
-    /// Files app under On My iPhone ▸ Coda), then open the share sheet so the
+    /// Files app under On My iPhone ▸ Yimi Music), then open the share sheet so the
     /// user can Save to Files or hand it straight to a signing app.
     func download(_ release: ReleaseChecker.Release) {
         guard let ipaURL = release.ipaURL else {
@@ -163,7 +163,7 @@ extension IOSUpdater: URLSessionDownloadDelegate {
 
     nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                                 didFinishDownloadingTo location: URL) {
-        // Move into Documents (findable in Files under On My iPhone ▸ Coda via
+        // Move into Documents (findable in Files under On My iPhone ▸ Yimi Music via
         // UIFileSharingEnabled) before the temp download is reaped.
         let dir = (try? FileManager.default.url(for: .documentDirectory,
                                                 in: .userDomainMask,

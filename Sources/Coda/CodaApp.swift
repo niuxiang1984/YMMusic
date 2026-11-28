@@ -2,7 +2,7 @@ import Combine
 import SwiftUI
 
 #if os(macOS)
-public struct CodaApp: App {
+public struct YimiMusicApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     @StateObject private var player = PlayerService.shared

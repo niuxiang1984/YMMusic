@@ -173,7 +173,7 @@ private struct AboutLinkRow: View {
     }
 }
 
-/// Coda's own licenses plus the acknowledgement index from ThirdPartyNotices.
+/// Yimi Music's own licenses plus the acknowledgement index from ThirdPartyNotices.
 struct OpenSourceLicensesView: View {
     private let info = AppAboutInfo()
     private let groups = BundledLegalDocument.thirdPartyNotices.text.map(ThirdPartyNotices.parse) ?? []

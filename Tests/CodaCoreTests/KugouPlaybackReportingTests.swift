@@ -123,7 +123,7 @@ private final class KugouReportProtocol: URLProtocol, @unchecked Sendable {
         #expect(event.contains("duration=14500"))
         #expect(event.contains("state=中断播放"))
         #expect(event.contains("mixsongid=32232422"))
-        #expect(event.contains("fo=Coda"))
+        #expect(event.contains("fo=YimiMusic"))
         #expect(!event.contains("fixture-only"))
     }
 

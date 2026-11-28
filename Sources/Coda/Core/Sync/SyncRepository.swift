@@ -13,7 +13,7 @@ actor SyncRepository {
     private var connectionID: UUID?
     private var conflicts: [String: [NSFileVersion]] = [:]
     private var presenter: SyncDirectoryPresenter?
-    private let log = Logger(subsystem: "wow.caicai.coda", category: "sync-repository")
+    private let log = Logger(subsystem: "com.yimi.music", category: "sync-repository")
     private struct FileStamp: Equatable {
         let identity: any NSObjectProtocol
         let generation: any NSObjectProtocol
@@ -47,8 +47,8 @@ actor SyncRepository {
             let containsRepository = FileManager.default.fileExists(
                 atPath: selectedURL.appendingPathComponent("repository.json").path
             )
-            let root = containsRepository || selectedURL.lastPathComponent == CodaIdentity.syncDirectoryName
-                ? selectedURL : selectedURL.appendingPathComponent(CodaIdentity.syncDirectoryName, isDirectory: true)
+            let root = containsRepository || selectedURL.lastPathComponent == YimiIdentity.syncDirectoryName
+                ? selectedURL : selectedURL.appendingPathComponent(YimiIdentity.syncDirectoryName, isDirectory: true)
             try coordinate(root, writing: true) { url in
                 try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             }
@@ -290,11 +290,11 @@ actor SyncRepository {
             if FileManager.default.fileExists(atPath: url.path) {
                 do {
                     let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: url))
-                    guard manifest.application == "Coda" else { throw SyncError.invalidRecord }
+                    guard manifest.application == "Yimi Music" else { throw SyncError.invalidRecord }
                     guard manifest.schemaVersion == 1 else { throw SyncError.newerVersion }
                 } catch is DecodingError { throw SyncError.invalidRecord }
             } else {
-                let manifest = Manifest(application: "Coda", schemaVersion: 1)
+                let manifest = Manifest(application: "Yimi Music", schemaVersion: 1)
                 try JSONEncoder().encode(manifest).write(to: url, options: .atomic)
             }
         }

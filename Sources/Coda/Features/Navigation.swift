@@ -2,8 +2,8 @@ import Combine
 import SwiftUI
 
 extension Notification.Name {
-    static let showDownloadedMusic = Notification.Name("Coda.showDownloadedMusic")
-    static let showSettings = Notification.Name("Coda.showSettings")
+    static let showDownloadedMusic = Notification.Name("YimiMusic.showDownloadedMusic")
+    static let showSettings = Notification.Name("YimiMusic.showSettings")
 }
 
 private struct OpenLoginKey: EnvironmentKey {

@@ -148,8 +148,8 @@ actor KugouPlaybackLogClient {
     nonisolated static func eventData(event: Event, songID: String, durationMS: Int, completed: Bool,
                                       uuid: String, mid: String, userID: String, device: Device, now: Date, nonce: String) -> Data {
         var fields = event == .start
-            ? ["type_id=20431", "action=play", "spt=0", "sty=手动", "mixsongid=\(songID)", "source=46", "ivar1=1", "fo=Coda"]
-            : ["type_id=4", "action=play", "duration=\(durationMS)", "svar3=0", "svar2=0", "fo=Coda", "sty=手动",
+            ? ["type_id=20431", "action=play", "spt=0", "sty=手动", "mixsongid=\(songID)", "source=46", "ivar1=1", "fo=YimiMusic"]
+            : ["type_id=4", "action=play", "duration=\(durationMS)", "svar3=0", "svar2=0", "fo=YimiMusic", "sty=手动",
                "state=\(completed ? "完整播放" : "中断播放")", "mixsongid=\(songID)", "source=46", "ivar3=0", "type=1", "fs=1.0", "ivar1=1"]
         fields += ["mid=\(mid)", "uuid=\(uuid)", "ss1=1", "ss2=1", "sys=\(device.system)", "mod=\(device.model)", "channelid=18",
                    "ip=0.0.0.0", "net=1", "ver=\(version)", "gitversion=7aa8a76", "time=\(Int64(now.timeIntervalSince1970 * 1000))",

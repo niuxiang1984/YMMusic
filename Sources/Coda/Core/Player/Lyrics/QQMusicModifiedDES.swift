@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from youshen2/MeloX, commit a41ea0e1e1fa69fb543d827b853fe3aff5420951.
 // Source: MeloX/Core/Lyrics/QQMusicModifiedDES.swift
-// Changes: prefixed types for Coda and Swift 5 compatibility.
+// Changes: prefixed types for Yimi Music and Swift 5 compatibility.
 import Foundation
 
 /// QQ Music QRC uses a legacy DES implementation whose S-box contains two

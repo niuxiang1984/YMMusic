@@ -47,7 +47,7 @@ struct PlaylistSnapshot: Codable {
 
 /// Library metadata is app data, independent of evictable audio and artwork.
 actor PlaylistSnapshotStore {
-    static let shared = PlaylistSnapshotStore(directory: CodaPaths.applicationSupport.appendingPathComponent("playlists"))
+    static let shared = PlaylistSnapshotStore(directory: YimiPaths.applicationSupport.appendingPathComponent("playlists"))
     let directory: URL
     private var refreshes: [URL: (token: UUID, background: Bool)] = [:]
     private var foregroundRefreshes: [URL: Set<UUID>] = [:]

@@ -118,7 +118,7 @@ final class DownloadSessionDelegate: NSObject, URLSessionDownloadDelegate, @unch
 
 @MainActor
 final class BackgroundDownloadTransport: DownloadTransport {
-    nonisolated static let identifier = CodaIdentity.namespace + ".offline-downloads.v1"
+    nonisolated static let identifier = YimiIdentity.namespace + ".offline-downloads.v1"
     let events: AsyncStream<DownloadTransportEvent>
     let inbox: URL
     private let session: URLSession

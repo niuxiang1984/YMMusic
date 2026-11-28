@@ -38,7 +38,7 @@ struct KugouCloudChangesLiveTests {
             let address = try await api.userCloudURL(song: item)
             let (audio, response) = try await URLSession.shared.data(from: try #require(URL(string: address)))
             #expect((response as? HTTPURLResponse)?.statusCode == 200)
-            let local = FileManager.default.temporaryDirectory.appendingPathComponent("coda-kugou-cloud-\(UUID()).\(file.ext)")
+            let local = FileManager.default.temporaryDirectory.appendingPathComponent("yimi-kugou-cloud-\(UUID()).\(file.ext)")
             defer { try? FileManager.default.removeItem(at: local) }
             try audio.write(to: local)
             let decoded = try AVAudioFile(forReading: local)
@@ -62,7 +62,7 @@ struct KugouCloudChangesLiveTests {
 
     /// Prefers the dev app's login, then the release app's; only a logged-in record is used.
     static func credentials() throws -> [String: String] {
-        for service in ["wow.caicai.coda.dev.music-accounts", "wow.caicai.coda.music-accounts"] {
+        for service in ["com.yimi.music.dev.music-accounts", "com.yimi.music.music-accounts"] {
             if let values = try? credentials(service: service), values["token"]?.isEmpty == false { return values }
         }
         throw URLError(.userAuthenticationRequired)

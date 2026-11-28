@@ -203,7 +203,7 @@ struct MainWindow: View {
 #endif
             DesktopLyricsController.shared.sync(with: settings.showDesktopLyrics)
             await DownloadManager.shared.start()
-            if CodaPaths.isOfflineUITest { selection = .downloaded }
+            if YimiPaths.isOfflineUITest { selection = .downloaded }
             await account.bootstrap()
         }
         .onChange(of: account.sessionRevision) { _ in

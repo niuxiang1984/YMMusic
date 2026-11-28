@@ -2,7 +2,7 @@
 import Foundation
 
 // The listening-feedback corpus: one JSON object per line in
-// `~/Library/Application Support/Coda/automix-feedback.jsonl`.
+// `~/Library/Application Support/com.yimi.music/automix-feedback.jsonl`.
 //
 // A listening test produces one durable thing — somebody's verdict on a
 // particular hand-over — and until now that lived in a notebook, if anywhere.
@@ -103,7 +103,7 @@ struct AutoMixFeedbackEntry: Codable, Equatable {
 enum AutoMixFeedbackLog {
 
     static var fileURL: URL {
-        CodaDirectories.applicationSupport().appendingPathComponent("automix-feedback.jsonl")
+        YimiDirectories.applicationSupport().appendingPathComponent("automix-feedback.jsonl")
     }
 
     /// The encoder the corpus is written with. ISO-8601 dates and sorted keys,

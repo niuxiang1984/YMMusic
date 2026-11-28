@@ -20,7 +20,7 @@ struct OfflineUIFixtureTests {
         let metadata = OfflineMetadataStore(directory: root.appendingPathComponent("Offline/metadata"))
         func track(_ id: Int, _ name: String) throws -> Track {
             try JSONDecoder().decode(Track.self, from: Data("""
-            {"id":\(id),"name":"\(name)","dt":3000,"ar":[{"id":1,"name":"Coda 测试音频"}],"al":{"id":1,"name":"测试歌单","picUrl":"https://example.test/cover.png"}}
+            {"id":\(id),"name":"\(name)","dt":3000,"ar":[{"id":1,"name":"Yimi Music 测试音频"}],"al":{"id":1,"name":"测试歌单","picUrl":"https://example.test/cover.png"}}
             """.utf8))
         }
         let tracks = try [track(1, "可离线播放的歌曲"), track(2, "等待继续下载的歌曲"), track(3, "需要重试的歌曲")]

@@ -88,7 +88,7 @@ actor AudioCache {
         self.fileManager = fileManager
         self.cacheDirectory = cacheDirectory ?? fileManager.urls(
             for: .cachesDirectory, in: .userDomainMask
-        )[0].appendingPathComponent(CodaIdentity.namespace + "/audio", isDirectory: true)
+        )[0].appendingPathComponent(YimiIdentity.namespace + "/audio", isDirectory: true)
         partialDirectory = self.cacheDirectory.appendingPathComponent("partial", isDirectory: true)
     }
 
