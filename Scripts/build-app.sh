@@ -175,7 +175,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
     <dict>
         <key>NSAllowsArbitraryLoads</key><true/>
     </dict>
-    <key>CodaGitCommit</key><string>$GIT_COMMIT</string>
+    <key>YimiMusicGitCommit</key><string>$GIT_COMMIT</string>
     <key>SUFeedURL</key><string>$SPARKLE_FEED_URL</string>
     <key>SUPublicEDKey</key><string>$SPARKLE_PUBLIC_ED_KEY</string>
     <key>SUEnableAutomaticChecks</key><false/>
