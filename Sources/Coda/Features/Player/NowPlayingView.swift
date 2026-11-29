@@ -1767,6 +1767,7 @@ struct NowPlayingTrackMoreMenu: View {
                     try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                     try? jpeg.write(to: directory.appendingPathComponent("\(track.id).jpg"), options: .atomic)
                     customCoverVersion += 1
+                    NowPlayingManager.shared.refreshArtwork(for: track)
                 } else {
                     try? jpeg.write(to: documents.appendingPathComponent("player-background.jpg"), options: .atomic)
                     playerBackground = "custom"
@@ -1846,6 +1847,7 @@ struct NowPlayingTrackMoreMenu: View {
             Button {
                 if let url = customCoverURL { try? FileManager.default.removeItem(at: url) }
                 customCoverVersion += 1
+                NowPlayingManager.shared.refreshArtwork(for: track)
             } label: {
                 Label("恢复默认封面", systemImage: "arrow.uturn.backward")
             }

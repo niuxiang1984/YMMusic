@@ -168,6 +168,13 @@ final class NowPlayingManager {
         refreshLikeState()
 
         artworkTask?.cancel()
+        #if os(iOS)
+        if let custom = Self.customCoverImage(trackID: track.id) {
+            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: custom.size) { _ in custom }
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+            return
+        }
+        #endif
         // 1024px: the lock screen's tap-to-fullscreen artwork presentation
         // needs high-resolution art to engage.
         guard let url = track.album.picUrl?.resizedImageURL(1024) else { return }
@@ -183,6 +190,38 @@ final class NowPlayingManager {
             }
         }
     }
+
+    #if os(iOS)
+    static func customCoverImage(trackID: Int) -> UIImage? {
+        guard let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("custom-covers/\(trackID).jpg"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return UIImage(data: data)
+    }
+
+    /// Re-publish artwork after the user sets or removes a custom cover.
+    func refreshArtwork(for track: Track) {
+        artworkTask?.cancel()
+        if let custom = Self.customCoverImage(trackID: track.id) {
+            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: custom.size) { _ in custom }
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+            return
+        }
+        info[MPMediaItemPropertyArtwork] = nil
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        guard let url = track.album.picUrl?.resizedImageURL(1024) else { return }
+        artworkTask = Task { [weak self] in
+            let apply: ImageCache.CachedImageHandler = { [weak self] image in
+                guard let self, !Task.isCancelled else { return }
+                self.info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+                MPNowPlayingInfoCenter.default().nowPlayingInfo = self.info
+            }
+            if let image = await ImageCache.shared.image(for: url, onCachedImage: apply) {
+                apply(image)
+            }
+        }
+    }
+    #endif
 
     func updateElapsed(_ elapsed: TimeInterval, rate: Double) {
         info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = elapsed

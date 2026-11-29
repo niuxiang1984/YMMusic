@@ -193,6 +193,9 @@ struct IOSMiniPlayerBar: View {
     }
 
     @EnvironmentObject private var player: PlayerService
+    #if os(iOS)
+    @AppStorage("customCoverVersion") private var customCoverVersion = 0
+    #endif
     let presentation: Presentation
 
     var body: some View {
@@ -243,9 +246,31 @@ struct IOSMiniPlayerBar: View {
         .frame(maxWidth: .infinity)
     }
 
+    @ViewBuilder
+    private var miniArtwork: some View {
+        #if os(iOS)
+        if let trackID = player.currentTrack?.id, let custom = customMiniArtwork(trackID: trackID) {
+            Image(platformImage: custom)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+        } else {
+            CachedAsyncImage(url: player.currentTrack?.album.picUrl?.resizedImageURL(128))
+        }
+        #else
+        CachedAsyncImage(url: player.currentTrack?.album.picUrl?.resizedImageURL(128))
+        #endif
+    }
+
+    #if os(iOS)
+    private func customMiniArtwork(trackID: Int) -> PlatformImage? {
+        _ = customCoverVersion
+        return NowPlayingManager.customCoverImage(trackID: trackID)
+    }
+    #endif
+
     private var trackSummary: some View {
         HStack(spacing: presentation.isInline ? 8 : 10) {
-            CachedAsyncImage(url: player.currentTrack?.album.picUrl?.resizedImageURL(128))
+            miniArtwork
                 .frame(
                     width: artworkSize,
                     height: artworkSize
