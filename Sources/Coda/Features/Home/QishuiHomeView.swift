@@ -35,8 +35,13 @@ struct QishuiHomeView: View {
                     }
                 }
                 #endif
+                #if os(iOS)
+                HomeToplistsSection(model: charts, contentInset: layout.contentInset)
+                listeningModes
+                #else
                 listeningModes
                 HomeToplistsSection(model: charts, contentInset: layout.contentInset)
+                #endif
                 HomeDiscoverySections(model: discovery, songRows: false)
                 PlayerClearanceSpacer()
             }

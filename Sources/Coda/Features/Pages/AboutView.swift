@@ -24,6 +24,7 @@ struct AboutSections<LicensesRoute: Hashable>: View {
 
             AboutUpdateRows()
 
+            #if !os(iOS)
             if let url = info.websiteURL {
                 AboutLinkRow(title: "官网", systemImage: "globe", detail: AppAboutInfo.displayAddress(url), url: url)
             }
@@ -42,6 +43,7 @@ struct AboutSections<LicensesRoute: Hashable>: View {
                 Label("开源许可与致谢", systemImage: "doc.text")
             }
             .pageFormNavigationRow()
+            #endif
 
             Button {
                 showsDisclaimer = true

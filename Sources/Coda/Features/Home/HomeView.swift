@@ -420,11 +420,11 @@ private struct StandardHomeView: View {
         return "\(accountKey ?? "\(account.provider.rawValue):guest"):\(account.likedTrackIDs.isEmpty)"
     }
 
-    /// QQ and NetEase homes lead with the charts and drop the
-    /// "根据歌曲为你推荐" section.
+    /// Every iOS home leads with the charts; the "根据歌曲为你推荐"
+    /// section is dropped.
     private var toplistsFirst: Bool {
         #if os(iOS)
-        account.provider == .qq || account.provider == .netease
+        true
         #else
         false
         #endif
@@ -1167,11 +1167,6 @@ struct HomeToplistsSection: View {
                 .buttonStyle(.plain)
             }
         }
-        .background(Theme.LikedMusic.surface(colorScheme), in: RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
-        )
         .padding(.horizontal, contentInset)
     }
     #endif

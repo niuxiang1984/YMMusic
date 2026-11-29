@@ -162,24 +162,29 @@ struct VinylBackgroundView: View {
         ZStack {
             Color(uiColor: .systemBackground)
             if background == "custom", let custom = customImage {
-                Image(platformImage: custom)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .overlay { ZStack { tintOverlay; WhiteFlowingLight() } }
+                backdropImage(custom, blur: 0)
             } else if background != "theme", let artwork {
-                Image(platformImage: artwork)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .blur(radius: 72)
-                    .overlay { ZStack { tintOverlay; WhiteFlowingLight() } }
+                backdropImage(artwork, blur: 72)
             }
         }
-        // Fill the proposed size instead of sizing to the artwork's aspect:
-        // a wide backdrop image must not stretch the player ZStack and push
-        // the landscape content down.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
         .ignoresSafeArea()
+    }
+
+    /// The image rides in an overlay so its fill-scaled layout size can
+    /// never stretch the backdrop (and with it the player ZStack, which
+    /// pushed the landscape content down).
+    private func backdropImage(_ image: PlatformImage, blur: CGFloat) -> some View {
+        Color.clear
+            .overlay {
+                Image(platformImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .blur(radius: blur)
+            }
+            .overlay { ZStack { tintOverlay; WhiteFlowingLight() } }
+            .clipped()
     }
 
     /// Light mode lifts the artwork into a pale top-to-bottom wash like
