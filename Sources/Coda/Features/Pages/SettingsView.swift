@@ -45,6 +45,7 @@ struct SettingsView: View {
         Form {
             Group {
                 MusicAccountsSection(presentation: accountsPresentation)
+                    .pageFormRows()
                 #if DEBUG
                 TemporarySettingsSection(showOnboarding: { showsOnboardingPreview = true })
                 #endif
@@ -54,6 +55,7 @@ struct SettingsView: View {
                 #endif
 
                 CustomSourcesSection(presentation: customSourcesPresentation)
+                    .pageFormRows()
 
                 #if os(macOS)
                 Section("外观") {
@@ -72,6 +74,7 @@ struct SettingsView: View {
                                      automaticLimitMB: automaticCacheLimitMB) {
                     openDestination(.downloaded)
                 }
+                .pageFormRows()
 
                 #if os(macOS)
                 Section("通用") {
@@ -82,12 +85,14 @@ struct SettingsView: View {
                 }
                 #endif
 
-                if account.provider == .netease { SyncSettingsSection() }
+                if account.provider == .netease { SyncSettingsSection().pageFormRows() }
 
                 if usesMainColumn {
                     AboutSections(licensesRoute: Destination.openSourceLicenses, showsDisclaimer: $showsDisclaimer)
+                        .pageFormRows()
                 } else {
                     AboutSections(licensesRoute: SettingsPage.licenses, showsDisclaimer: $showsDisclaimer)
+                        .pageFormRows()
                 }
             }
             .pageFormRows()
