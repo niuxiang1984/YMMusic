@@ -338,7 +338,7 @@ struct SearchView: View {
     var body: some View {
         searchPage
         #if os(iOS)
-        .background(Color(.systemBackground).ignoresSafeArea())
+        .background { FlowingLightBackground() }
         #endif
         .onSubmit(of: .search) {
             model.setQuery(searchText)

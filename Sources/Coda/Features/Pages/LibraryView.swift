@@ -4,6 +4,7 @@ import SwiftUI
 
 struct LibraryView: View {
     @Binding var showLogin: Bool
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openDestination) private var openDestination
     @EnvironmentObject private var account: AccountStore
     @State private var showSettings = false
@@ -28,6 +29,9 @@ struct LibraryView: View {
             }
         }
         .textCase(nil)
+        #if os(iOS)
+        .background { HomeBackground(colorScheme: colorScheme) }
+        #endif
         .appRootNavigationTitle(String(localized: "我的"))
         .panelRefresh(key: "ios-library:\(account.sessionRevision):\(account.libraryRevision):\(SidebarResources.playbackRevision)") { force in
             guard account.provider.supports(.profileStatistics), let uid = account.authenticatedAccountID else {

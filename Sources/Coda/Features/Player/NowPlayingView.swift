@@ -588,7 +588,7 @@ struct NowPlayingView: View {
                 + metrics.transportHeight + metrics.transportGap
                 + (showsVolume ? metrics.volumeHeight + metrics.utilityGap : 0)
                 + metrics.utilityHeight
-            let lyricPreviewHeight: CGFloat = 106
+            let lyricPreviewHeight: CGFloat = 80
             let coverSize = max(0, min(width,
                 available.size.height - controlsHeight - iPadMetadataHeight - lyricPreviewHeight - 24))
             VStack(spacing: 0) {
@@ -1479,19 +1479,26 @@ private struct PortraitLyricPreview: View {
                 let active = cursor.activeIndex
                     ?? lyrics.activeIndex(at: player.progress - player.lyricsTimeOffset)
                     ?? 0
-                let start = min(max(active - 1, 0), max(lyrics.lines.count - 4, 0))
-                ForEach(0..<4, id: \.self) { slot in
+                let start = min(max(active - 1, 0), max(lyrics.lines.count - 3, 0))
+                ForEach(0..<3, id: \.self) { slot in
                     let index = start + slot
-                    Text(index < lyrics.lines.count ? lyrics.lines[index].text : " ")
-                        .font(.system(size: index == active ? 17 : 15,
-                                      weight: index == active ? .semibold : .regular))
-                        .foregroundStyle(.white.opacity(index == active ? 1 : 0.55))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity, minHeight: 22)
+                    if index == active, index < lyrics.lines.count,
+                       let words = lyrics.lines[index].words, !words.isEmpty {
+                        ActiveKaraokeLyricText(line: lyrics.lines[index], words: words,
+                                               size: 17, weight: .semibold)
+                            .frame(maxWidth: .infinity, minHeight: 22)
+                    } else {
+                        Text(index < lyrics.lines.count ? lyrics.lines[index].text : " ")
+                            .font(.system(size: index == active ? 17 : 15,
+                                          weight: index == active ? .semibold : .regular))
+                            .foregroundStyle(.white.opacity(index == active ? 1 : 0.55))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity, minHeight: 22)
+                    }
                 }
             } else {
-                Color.clear.frame(height: 106)
+                Color.clear.frame(height: 80)
             }
         }
         .multilineTextAlignment(.center)

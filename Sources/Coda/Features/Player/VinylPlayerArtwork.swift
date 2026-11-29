@@ -22,14 +22,15 @@ struct VinylArtworkView: View {
                 let size = min(geometry.size.width, geometry.size.height)
                 // The disc sits smaller and lower inside the frame so the
                 // tonearm's counterweight keeps headroom and is not clipped.
-                let discSize = size * 0.86
-                let center = CGPoint(x: size * 0.47, y: size * 0.56)
+                let discSize = size * 0.80
+                let center = CGPoint(x: geometry.size.width / 2,
+                                     y: geometry.size.height / 2 + size * 0.06)
                 ZStack {
                     Ellipse()
                         .fill(Color.black.opacity(0.62))
                         .frame(width: discSize * 0.94, height: discSize * 0.94)
                         .blur(radius: discSize * 0.045)
-                        .position(x: center.x, y: center.y + discSize * 0.025)
+                        .position(x: center.x, y: center.y + discSize * 0.04)
                     Image("VinylDisc")
                         .resizable()
                         .scaledToFit()
@@ -92,7 +93,7 @@ struct VinylArtworkView: View {
         .overlay {
             Circle()
                 .stroke(Color.white.opacity(0.38), lineWidth: max(1, size * 0.002))
-                .padding(max(3, size * 0.014))
+                .padding(max(3, size * 0.022))
         }
     }
 
@@ -103,10 +104,10 @@ struct VinylArtworkView: View {
         let anchor = UnitPoint(x: 284.0 / 580.0, y: 724.0 / 3280.0)
         let pivotX = center.x + size * 0.5
         let pivotY = center.y - size * 0.46
-        // 0° rests just off the disc edge; playing walks the needle from
+        // -5° rests fully clear of the disc; playing walks the needle from
         // the outer groove (5°) to the inner groove (19°), stopping at
         // the cover's edge.
-        let angle: Double = isPlaying ? 5 + 14 * min(max(progressFraction, 0), 1) : 0
+        let angle: Double = isPlaying ? 5 + 14 * min(max(progressFraction, 0), 1) : -5
         return Image("VinylTonearm")
             .resizable()
             .scaledToFit()
