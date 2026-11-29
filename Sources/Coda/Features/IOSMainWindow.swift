@@ -818,6 +818,7 @@ public struct IOSMainWindow: View {
     @State private var homePath: [Destination] = []
     @State private var searchPath: [Destination] = []
     @State private var libraryPath: [Destination] = []
+    @State private var musicLibraryPath: [Destination] = []
     @State private var iPadPath: [Destination] = []
 
     public init() {}
@@ -830,7 +831,7 @@ public struct IOSMainWindow: View {
             .environmentObject(player)
             .environmentObject(account)
         .onChange(of: account.sessionRevision) { _ in
-            homePath = []; searchPath = []; libraryPath = []; iPadPath = []
+            homePath = []; searchPath = []; libraryPath = []; musicLibraryPath = []; iPadPath = []
         }
             .environmentObject(settings)
             .environmentObject(toasts)
@@ -1040,6 +1041,9 @@ public struct IOSMainWindow: View {
             Tab("探索", systemImage: "magnifyingglass", value: .search) {
                 tabStack(.search) { SearchView(query: "").id(account.sessionRevision) }
             }
+            Tab("音乐库", systemImage: "music.note.list", value: .musicLibrary) {
+                tabStack(.musicLibrary) { MusicLibraryView() }
+            }
             Tab("我的", systemImage: "person.crop.circle", value: .library) {
                 tabStack(.library) { LibraryView(showLogin: $showLogin) }
             }
@@ -1052,6 +1056,7 @@ public struct IOSMainWindow: View {
             ZStack {
                 page(.home) { tabStack(.home) { HomeView() } }
                 page(.search) { tabStack(.search) { SearchView(query: "").id(account.sessionRevision) } }
+                page(.musicLibrary) { tabStack(.musicLibrary) { MusicLibraryView() } }
                 page(.library) { tabStack(.library) { LibraryView(showLogin: $showLogin) } }
             }
 
@@ -1077,6 +1082,7 @@ public struct IOSMainWindow: View {
         switch tab {
         case .home: homePath = []
         case .search: searchPath = []
+        case .musicLibrary: musicLibraryPath = []
         case .library: libraryPath = []
         }
     }
@@ -1119,6 +1125,7 @@ public struct IOSMainWindow: View {
         switch tab {
         case .home: return $homePath
         case .search: return $searchPath
+        case .musicLibrary: return $musicLibraryPath
         case .library: return $libraryPath
         }
     }

@@ -290,7 +290,7 @@ struct MainWindow: View {
             default: return .library
             }
         }, set: { tab in
-            if tab == .library {
+            if tab == .library || tab == .musicLibrary {
                 path = []
                 compactLibraryVisible = true
             } else {

@@ -476,9 +476,9 @@ struct TrackRow: View {
             Button("歌曲相关内容") { openDestination(.qqBrowse(.songRelated(track.id))) }
         }
         let liked = account.isLiked(track.id)
-        if account.provider.supportsFavoriteChanges {
+        if account.provider.supportsFavoriteChanges || !account.isLoggedIn {
         Button(liked ? String(localized: "从「我喜欢」中移除") : String(localized: "添加到「我喜欢」")) {
-            Task { await account.toggleLike(trackID: track.id) }
+            Task { await account.toggleFavorite(track: track) }
         }
         }
         if account.provider.supports(.playlistTrackAddition) {

@@ -238,10 +238,37 @@ final class AccountStore: ObservableObject {
     }
 
     func isLiked(_ trackID: Int) -> Bool {
-        likedTrackIDs.contains(trackID)
+        if likedTrackIDs.contains(trackID) { return true }
+        #if os(iOS)
+        return LocalFavoritesStore.shared.contains(trackID)
+        #else
+        return false
+        #endif
+    }
+
+    /// Favorite toggle that also works signed out: guests keep favorites
+    /// on-device instead of syncing them to the platform account.
+    func toggleFavorite(track: Track) async {
+        #if os(iOS)
+        guard isLoggedIn else {
+            LocalFavoritesStore.shared.toggle(track)
+            NowPlayingManager.shared.refreshLikeState()
+            return
+        }
+        #endif
+        await toggleLike(trackID: track.id)
     }
 
     func toggleLike(trackID: Int) async {
+        #if os(iOS)
+        if !isLoggedIn {
+            if let track = PlayerService.shared.currentTrack, track.id == trackID {
+                LocalFavoritesStore.shared.toggle(track)
+                NowPlayingManager.shared.refreshLikeState()
+            }
+            return
+        }
+        #endif
         guard provider.supportsFavoriteChanges else { return }
         guard isLoggedIn else {
             ToastCenter.shared.show(String(localized: "登录后即可收藏歌曲"))
