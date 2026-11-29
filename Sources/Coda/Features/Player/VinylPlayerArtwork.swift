@@ -20,23 +20,30 @@ struct VinylArtworkView: View {
                                 paused: !isPlaying || reduceMotion)) { timeline in
             GeometryReader { geometry in
                 let size = min(geometry.size.width, geometry.size.height)
+                // The disc sits smaller and lower inside the frame so the
+                // tonearm's counterweight keeps headroom and is not clipped.
+                let discSize = size * 0.86
+                let center = CGPoint(x: size * 0.47, y: size * 0.56)
                 ZStack {
                     Ellipse()
-                        .fill(Color.black.opacity(0.45))
-                        .frame(width: size * 0.94, height: size * 0.94)
-                        .blur(radius: size * 0.05)
-                        .offset(y: size * 0.025)
+                        .fill(Color.black.opacity(0.62))
+                        .frame(width: discSize * 0.94, height: discSize * 0.94)
+                        .blur(radius: discSize * 0.045)
+                        .position(x: center.x, y: center.y + discSize * 0.025)
                     Image("VinylDisc")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: size, height: size)
-                    cover(size: size)
+                        .frame(width: discSize, height: discSize)
+                        .position(x: center.x, y: center.y)
+                    cover(size: discSize)
                         .rotationEffect(.degrees(spinAngle(at: timeline.date)))
+                        .position(x: center.x, y: center.y)
                     Circle()
                         .fill(Color.black.opacity(0.85))
                         .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
-                        .frame(width: size * 0.045, height: size * 0.045)
-                    tonearm(size: size)
+                        .frame(width: discSize * 0.045, height: discSize * 0.045)
+                        .position(x: center.x, y: center.y)
+                    tonearm(size: discSize, center: center)
                 }
                 .frame(width: geometry.size.width, height: geometry.size.height)
             }
@@ -89,13 +96,13 @@ struct VinylArtworkView: View {
         }
     }
 
-    private func tonearm(size: CGFloat) -> some View {
+    private func tonearm(size: CGFloat, center: CGPoint) -> some View {
         // Tonearm artwork is 580x3280 with its pivot at (284, 724).
         let height = size * 0.76
         let width = height * 580 / 3280
         let anchor = UnitPoint(x: 284.0 / 580.0, y: 724.0 / 3280.0)
-        let pivotX = size * 1.0
-        let pivotY = size * 0.04
+        let pivotX = center.x + size * 0.5
+        let pivotY = center.y - size * 0.46
         // 0° rests just off the disc edge; playing walks the needle from
         // the outer groove (5°) to the inner groove (19°), stopping at
         // the cover's edge.

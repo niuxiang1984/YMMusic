@@ -270,11 +270,11 @@ struct NowPlayingView: View {
         init(width: CGFloat) { scale = min(1.15, max(0.95, width / 356)) }
         init(scale: CGFloat) { self.scale = scale }
         var progressHeight: CGFloat { 52 * scale }
-        var progressGap: CGFloat { 24 * scale }
+        var progressGap: CGFloat { 12 * scale }
         var transportHeight: CGFloat { 82 * scale }
-        var transportGap: CGFloat { 36 * scale }
+        var transportGap: CGFloat { 16 * scale }
         var volumeHeight: CGFloat { 32 * scale }
-        var utilityGap: CGFloat { 4 * scale }
+        var utilityGap: CGFloat { 2 * scale }
         var utilityHeight: CGFloat { 50 * scale }
         var trackHeight: CGFloat { 7 * scale }
         var totalHeight: CGFloat { 280 * scale }
@@ -532,7 +532,7 @@ struct NowPlayingView: View {
             }
         }
         .padding(.top, UIDevice.current.userInterfaceIdiom == .pad ? 64 : 34)
-        .padding(.bottom, 8)
+        .padding(.bottom, 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
         .onChange(of: contentPage) { page in
@@ -612,10 +612,10 @@ struct NowPlayingView: View {
                 .frame(minHeight: iPadMetadataHeight)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
-                .padding(.bottom, 4)
+                .padding(.bottom, 10)
                 PortraitLyricPreview()
                     .frame(width: controlsWidth, height: lyricPreviewHeight)
-                    .padding(.bottom, 8)
+                    .padding(.bottom, 2)
                 Color.clear.frame(height: controlsHeight)
                     .accessibilityHidden(true)
             }
