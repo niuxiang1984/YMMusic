@@ -17,12 +17,20 @@ private struct MusicLibraryContent: View {
     @EnvironmentObject private var account: AccountStore
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var favorites = LocalFavoritesStore.shared
+    @ObservedObject private var localPlaylists = LocalPlaylistsStore.shared
     @Environment(\.openDestination) private var openDestination
+    @State private var showCreate = false
+    @State private var showImport = false
+    @State private var newPlaylistName = ""
     private let player = PlayerService.shared
     private var phoneLayout = PhonePageLayout()
 
     private var createdPlaylists: [PlaylistSummary] {
         account.isLoggedIn ? account.createdPlaylists : []
+    }
+
+    private var playlistCount: Int {
+        localPlaylists.playlists.count + createdPlaylists.count
     }
 
     var body: some View {
@@ -38,36 +46,64 @@ private struct MusicLibraryContent: View {
         }
         .background { HomeBackground(colorScheme: colorScheme) }
         .appRootNavigationTitle(String(localized: "音乐库"))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button { showCreate = true } label: {
+                        Label("新建歌单", systemImage: "plus")
+                    }
+                    Button { showImport = true } label: {
+                        Label("导入外部歌单", systemImage: "square.and.arrow.down")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+            }
+        }
+        .alert("新建歌单", isPresented: $showCreate) {
+            TextField("歌单名称", text: $newPlaylistName)
+            Button("取消", role: .cancel) { newPlaylistName = "" }
+            Button("创建") {
+                let name = newPlaylistName.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !name.isEmpty { localPlaylists.create(name: name) }
+                newPlaylistName = ""
+            }
+        }
+        .sheet(isPresented: $showImport) {
+            ImportPlaylistSheet()
+        }
     }
 
     private var playlistsSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.component) {
             HStack {
-                Text("我的歌单 (\(createdPlaylists.count))")
+                Text("我的歌单 (\(playlistCount))")
                     .font(Font.title3.weight(.bold))
                 Spacer()
-                Button("查看更多") { openDestination(.daily) }
-                    .font(Theme.Typography.body)
-                    .foregroundStyle(Theme.accent)
+                NavigationLink {
+                    DailyRecommendView()
+                } label: {
+                    Text("查看更多")
+                        .font(Theme.Typography.body)
+                        .foregroundStyle(Theme.accent)
+                }
             }
             ScenePreservingScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: Theme.Spacing.component) {
                     dailyCard
+                    ForEach(localPlaylists.playlists) { playlist in
+                        NavigationLink {
+                            LocalPlaylistDetailView(playlistID: playlist.id)
+                        } label: {
+                            playlistCard(cover: playlist.coverURL, name: playlist.name,
+                                         subtitle: "\(playlist.sourceLabel) · \(playlist.tracks.count) 首")
+                        }
+                        .buttonStyle(.plain)
+                    }
                     ForEach(createdPlaylists) { playlist in
                         Button { openDestination(.playlist(playlist.id)) } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                CachedAsyncImage(url: playlist.coverURL?.resizedImageURL(384))
-                                    .frame(width: 150, height: 150)
-                                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous))
-                                Text(playlist.name)
-                                    .font(Theme.Typography.body.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-                                Text("自建歌单 · \(playlist.trackCount) 首")
-                                    .font(Theme.Typography.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .frame(width: 150, alignment: .leading)
+                            playlistCard(cover: playlist.coverURL, name: playlist.name,
+                                         subtitle: "自建歌单 · \(playlist.trackCount) 首")
                         }
                         .buttonStyle(.plain)
                     }
@@ -76,8 +112,26 @@ private struct MusicLibraryContent: View {
         }
     }
 
+    private func playlistCard(cover: String?, name: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            CachedAsyncImage(url: cover?.resizedImageURL(384))
+                .frame(width: 150, height: 150)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous))
+            Text(name)
+                .font(Theme.Typography.body.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Text(subtitle)
+                .font(Theme.Typography.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(width: 150, alignment: .leading)
+    }
+
     private var dailyCard: some View {
-        Button { openDestination(.daily) } label: {
+        NavigationLink {
+            DailyRecommendView()
+        } label: {
             VStack(alignment: .leading, spacing: 6) {
                 ZStack(alignment: .bottomLeading) {
                     LinearGradient(colors: [Color(red: 0.10, green: 0.16, blue: 0.30),
@@ -99,7 +153,7 @@ private struct MusicLibraryContent: View {
                 Text("每日推荐")
                     .font(Theme.Typography.body.weight(.semibold))
                     .foregroundStyle(.primary)
-                Text("为你挑选")
+                Text("30 首 · 为你挑选")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(.secondary)
             }
@@ -151,6 +205,13 @@ private struct MusicLibraryContent: View {
             .buttonStyle(.plain)
             Menu {
                 Button("下一首播放") { player.addToPlayNext(track) }
+                if !localPlaylists.playlists.isEmpty {
+                    Menu("添加到歌单") {
+                        ForEach(localPlaylists.playlists) { playlist in
+                            Button(playlist.name) { localPlaylists.addTrack(track, to: playlist.id) }
+                        }
+                    }
+                }
                 Button("取消收藏", role: .destructive) { favorites.remove(track.id) }
             } label: {
                 Image(systemName: "ellipsis")
@@ -169,6 +230,176 @@ private struct MusicLibraryContent: View {
         case .bodian: return "波点音乐"
         default: return "网易云音乐"
         }
+    }
+}
+
+private struct LocalPlaylistDetailView: View {
+    let playlistID: UUID
+    @ObservedObject private var store = LocalPlaylistsStore.shared
+    private let player = PlayerService.shared
+
+    private var playlist: LocalPlaylist? {
+        store.playlists.first { $0.id == playlistID }
+    }
+
+    var body: some View {
+        ScenePreservingScrollView {
+            VStack(alignment: .leading, spacing: Theme.Spacing.component) {
+                if let playlist {
+                    HStack {
+                        Text("\(playlist.tracks.count) 首")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button {
+                            player.play(tracks: playlist.tracks, source: .none)
+                        } label: {
+                            Label("播放全部", systemImage: "play.fill")
+                        }
+                        .disabled(playlist.tracks.isEmpty)
+                    }
+                    if playlist.tracks.isEmpty {
+                        Text("歌单还是空的，在收藏歌曲里点「…」添加到歌单。")
+                            .font(Theme.Typography.body)
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 12)
+                    }
+                    ForEach(playlist.tracks) { track in
+                        HStack(spacing: Theme.Spacing.component) {
+                            Button {
+                                player.play(tracks: playlist.tracks, source: .none, startAt: track)
+                            } label: {
+                                HStack(spacing: Theme.Spacing.component) {
+                                    CachedAsyncImage(url: track.album.picUrl?.resizedImageURL(256))
+                                        .frame(width: 52, height: 52)
+                                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(track.name)
+                                            .font(Theme.Typography.body.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                        Text(track.artistNames)
+                                            .font(Theme.Typography.caption)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer()
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            Menu {
+                                Button("下一首播放") { player.addToPlayNext(track) }
+                                Button("从歌单移除", role: .destructive) {
+                                    store.removeTrack(track.id, from: playlistID)
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis")
+                                    .frame(width: 36, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                PlayerClearanceSpacer()
+            }
+            .padding(.horizontal, Theme.Spacing.phonePage)
+            .pageHeaderTopPadding(8)
+        }
+        .background { HomeBackground(colorScheme: .light) }
+        .appRootNavigationTitle(playlist?.name ?? "歌单")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button("删除歌单", role: .destructive) { store.remove(playlistID) }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+            }
+        }
+    }
+}
+
+private struct ImportPlaylistSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var store = LocalPlaylistsStore.shared
+    @State private var provider: MusicProvider = .netease
+    @State private var linkText = ""
+    @State private var isImporting = false
+    @State private var errorText: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("平台", selection: $provider) {
+                        Text("网易云").tag(MusicProvider.netease)
+                        Text("QQ音乐").tag(MusicProvider.qq)
+                        Text("酷狗音乐").tag(MusicProvider.kugou)
+                    }
+                    TextField("歌单链接或 ID", text: $linkText)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button("粘贴") {
+                        #if os(iOS)
+                        linkText = UIPasteboard.general.string ?? linkText
+                        #endif
+                    }
+                }
+                if let errorText {
+                    Section {
+                        Text(errorText).foregroundStyle(.red)
+                    }
+                }
+            }
+            .navigationTitle("导入外部歌单")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isImporting ? "导入中…" : "导入") {
+                        Task { await runImport() }
+                    }
+                    .disabled(isImporting || linkText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+
+    private func runImport() async {
+        guard let id = Self.parsePlaylistID(linkText) else {
+            errorText = "没有识别到歌单 ID，请检查链接。"
+            return
+        }
+        isImporting = true
+        defer { isImporting = false }
+        do {
+            let result = try await NeteaseAPI.importExternalPlaylist(provider: provider, id: id)
+            guard !result.tracks.isEmpty else {
+                errorText = "这个歌单没有可导入的歌曲。"
+                return
+            }
+            store.addImported(LocalPlaylist(name: result.name, coverURL: result.coverURL,
+                                            tracks: result.tracks, sourceLabel: "导入歌单"))
+            dismiss()
+        } catch {
+            errorText = "导入失败：\(error.localizedDescription)"
+        }
+    }
+
+    static func parsePlaylistID(_ text: String) -> Int? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let value = Int(trimmed) { return value }
+        for key in ["id=", "disstid=", "specialid=", "playlist/", "dissid="] {
+            if let range = trimmed.range(of: key) {
+                let digits = trimmed[range.upperBound...].prefix(while: \.isNumber)
+                if let value = Int(digits) { return value }
+            }
+        }
+        let digits = trimmed.filter(\.isNumber)
+        return digits.count >= 5 ? Int(digits) : nil
     }
 }
 #endif

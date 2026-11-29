@@ -9,7 +9,7 @@ extension IOSTab {
     static let barItems: [GlassTabBar.Item] = [
         .init(tab: .home, title: "推荐", icon: "house"),
         .init(tab: .search, title: "探索", icon: "magnifyingglass"),
-        .init(tab: .musicLibrary, title: "音乐库", icon: "music.note.list"),
+        .init(tab: .musicLibrary, title: "音乐库", icon: "asset:MusicLibraryIcon"),
         .init(tab: .library, title: "我的", icon: "person.crop.circle"),
     ]
 }
@@ -115,9 +115,17 @@ struct GlassTabBar: View {
     private func itemLabel(_ item: GlassTabBar.Item) -> some View {
         let isSelected = selection == item.tab
         return VStack(spacing: 3) {
-            Image(systemName: item.icon)
-                .font(.system(size: 23, weight: .semibold))
-                .symbolVariant(.fill)
+            if item.icon.hasPrefix("asset:") {
+                Image(String(item.icon.dropFirst(6)))
+                    .resizable()
+                    .renderingMode(.template)
+                    .scaledToFit()
+                    .frame(width: 23, height: 23)
+            } else {
+                Image(systemName: item.icon)
+                    .font(.system(size: 23, weight: .semibold))
+                    .symbolVariant(.fill)
+            }
             Text(item.title)
                 .font(.system(size: 10, weight: .semibold))
         }

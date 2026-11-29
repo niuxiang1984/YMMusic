@@ -346,6 +346,28 @@ enum NeteaseAPI {
                         ["id": id, "n": 100_000, "s": 8])
     }
 
+    /// Import an external playlist by platform + numeric ID (parsed from a
+    /// share link by the caller). Returns display name, cover, and tracks.
+    static func importExternalPlaylist(provider: MusicProvider, id: Int) async throws -> (name: String, coverURL: String?, tracks: [Track]) {
+        switch provider {
+        case .netease:
+            let isolated = NeteaseClient(configuration: .ephemeral, persistsCookies: false)
+            let data = try await isolated.eapi("/v6/playlist/detail", ["id": id, "n": 100_000, "s": 8])
+            let response = try isolated.decoded(PlaylistDetailResponse.self, from: data)
+            return (response.playlist.name, response.playlist.coverImgUrl, response.playlist.tracks)
+        case .qq:
+            let songs = try await QQMusicAPI.shared.playlistSongs(listID: id)
+            let tracks = try songs.map { try PlatformMusicAPI.shared.register($0) }
+            return ("QQ音乐歌单", tracks.first?.album.picUrl, tracks)
+        case .kugou:
+            let songs = try await KugouMusicAPI.shared.playlistSongs(listID: id)
+            let tracks = try songs.map { try PlatformMusicAPI.shared.register($0) }
+            return ("酷狗音乐歌单", tracks.first?.album.picUrl, tracks)
+        case .qishui, .bodian:
+            throw MusicProviderError.missingTrack
+        }
+    }
+
     /// Fetch only the first ten chart entries while preserving chart order.
     static func toplistPreviewTracks(id: Int) async throws -> (tracks: [Track], previousRanks: [Int: Int], growthRatios: [Int: Double]) {
         if MusicProviderContext.shared.current != .netease { return try await PlatformMusicAPI.shared.toplistPreviewTracks(id: id) }
