@@ -129,19 +129,37 @@ final class HomeSongSuggestionsModel: ObservableObject {
     }
 
     private static func songSuggestions(context: Context, currentTrack: Track?) async -> (seed: Track?, tracks: [Track], failed: Bool) {
-        var source = currentTrack
-        if source == nil, context.accountKey != nil {
-            source = try? await NeteaseAPI.playRecords(uid: context.uid ?? 0, week: true).first?.song
+        // Similar-song lookup is provider-specific: a seed from another
+        // platform (playback now continues across platform switches) would
+        // resolve against the wrong catalog and come back empty.
+        let provider = MusicProviderContext.shared.current
+        func matchesProvider(_ track: Track) -> Bool {
+            (track.platformSong?.source ?? .netease) == provider
         }
-        if source == nil, let id = context.likedIDs.first {
-            source = try? await NeteaseAPI.songDetails(ids: [id]).songs.first
+        var candidates: [Track] = []
+        if let currentTrack, matchesProvider(currentTrack) { candidates.append(currentTrack) }
+        if context.accountKey != nil,
+           let record = try? await NeteaseAPI.playRecords(uid: context.uid ?? 0, week: true).first?.song,
+           matchesProvider(record) {
+            candidates.append(record)
         }
-        guard let source else { return (nil, [], false) }
-        do {
-            return (source, try await NeteaseAPI.similarSongs(id: source.id, limit: 12), false)
-        } catch {
-            return (source, [], true)
+        if let id = context.likedIDs.first,
+           let liked = try? await NeteaseAPI.songDetails(ids: [id]).songs.first,
+           matchesProvider(liked) {
+            candidates.append(liked)
         }
+        var firstSeed: Track?
+        var failed = false
+        for source in candidates {
+            if firstSeed == nil { firstSeed = source }
+            do {
+                let tracks = try await NeteaseAPI.similarSongs(id: source.id, limit: 12)
+                if !tracks.isEmpty { return (source, tracks, false) }
+            } catch {
+                failed = true
+            }
+        }
+        return (firstSeed, [], failed)
     }
 }
 
