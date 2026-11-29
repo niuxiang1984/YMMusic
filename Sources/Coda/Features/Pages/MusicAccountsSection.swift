@@ -38,9 +38,7 @@ struct MusicAccountsSection: View {
             .disabled(manager.isSwitching)
             #if os(iOS)
             Button { presentation.showsLoginStatus = true } label: {
-                Label { Text("登录状态") } icon: { LoginStatusIcon() }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                actionLabel("登录状态", systemImage: "person")
             }
             .modifier(AccountActionStyle())
             .disabled(manager.isSwitching)
@@ -368,34 +366,6 @@ struct MusicAccountsPresenter: ViewModifier {
 }
 
 #if os(iOS)
-/// A circle holding a simple avatar sketch: head circle over a shoulder arc
-/// closed by a straight bottom line, clear of the outer circle.
-struct LoginStatusIcon: View {
-    var body: some View {
-        Canvas { context, size in
-            let lineWidth = size.width * 0.08
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let radius = min(size.width, size.height) / 2 - lineWidth / 2
-            var path = Path()
-            path.addEllipse(in: CGRect(x: center.x - radius, y: center.y - radius,
-                                       width: radius * 2, height: radius * 2))
-            let headRadius = radius * 0.30
-            let headCenter = CGPoint(x: center.x, y: center.y - radius * 0.28)
-            path.addEllipse(in: CGRect(x: headCenter.x - headRadius, y: headCenter.y - headRadius,
-                                       width: headRadius * 2, height: headRadius * 2))
-            let shoulderRadius = radius * 0.52
-            let shoulderCenter = CGPoint(x: center.x, y: center.y + radius * 0.58)
-            path.addArc(center: shoulderCenter, radius: shoulderRadius,
-                        startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
-            path.move(to: CGPoint(x: center.x - shoulderRadius, y: shoulderCenter.y))
-            path.addLine(to: CGPoint(x: center.x + shoulderRadius, y: shoulderCenter.y))
-            context.stroke(path, with: .color(Theme.accent),
-                           style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-        }
-        .frame(width: 21, height: 21)
-    }
-}
-
 /// The account cards behind the 登录状态 row, as a popup sheet.
 struct LoginStatusSheet: View {
     @ObservedObject var presentation: MusicAccountsPresentation
