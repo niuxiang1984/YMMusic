@@ -134,7 +134,7 @@ final class HomeSongSuggestionsModel: ObservableObject {
         // resolve against the wrong catalog and come back empty.
         let provider = MusicProviderContext.shared.current
         func matchesProvider(_ track: Track) -> Bool {
-            (track.platformSong?.source ?? .netease) == provider
+            (track.platformSong?.source ?? .netease).rawValue == provider.rawValue
         }
         var candidates: [Track] = []
         if let currentTrack, matchesProvider(currentTrack) { candidates.append(currentTrack) }
