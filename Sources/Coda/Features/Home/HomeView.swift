@@ -491,8 +491,8 @@ private struct StandardHomeView: View {
             #if os(iOS)
             HomePlatformSelector {
                 Task {
-                    async let reload: Void = model.reload()
-                    async let discoveryLoad: Void = discovery.load(force: true)
+                    async let reload: Void = model.reload(loggedIn: account.isLoggedIn)
+                    async let discoveryLoad: Void = discovery.load(loggedIn: account.isLoggedIn, force: true)
                     _ = await (reload, discoveryLoad)
                 }
             }
