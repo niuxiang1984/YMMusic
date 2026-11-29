@@ -228,6 +228,81 @@ struct HomeView: View {
     }
 }
 
+/// Time-of-day greeting used as the iOS home title, Beans-style.
+var homeGreetingTitle: String {
+    switch Calendar.current.component(.hour, from: Date()) {
+    case 5..<12: return String(localized: "早上好")
+    case 12..<18: return String(localized: "下午好")
+    case 18..<23: return String(localized: "晚上好")
+    default: return String(localized: "夜深了")
+    }
+}
+
+#if os(iOS)
+/// Beans-style platform picker at the top of the iOS home: tapping a platform
+/// switches to it directly, signed in or as a guest, and the home reloads with
+/// that platform's content.
+struct HomePlatformSelector: View {
+    @EnvironmentObject private var account: AccountStore
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        ScenePreservingScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Theme.Spacing.small) {
+                ForEach(MusicProvider.allCases) { provider in
+                    chip(provider)
+                }
+            }
+            .padding(.horizontal, Theme.Layout.contentInset)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("homePlatformSelector")
+    }
+
+    private func chip(_ provider: MusicProvider) -> some View {
+        let selected = account.provider == provider
+        return Button {
+            Task { try? await MusicAccountManager.shared.selectProvider(provider) }
+        } label: {
+            HStack(spacing: Theme.Spacing.tight) {
+                Circle()
+                    .fill(selected ? Color.white : providerColor(provider))
+                    .frame(width: 8, height: 8)
+                Text(shortName(provider))
+                    .font(Theme.Typography.secondary.weight(.semibold))
+            }
+            .foregroundStyle(selected ? Color.white : Color.primary)
+            .padding(.horizontal, Theme.Spacing.control)
+            .frame(height: 36)
+            .background(selected ? Theme.accent : Color(uiColor: .secondarySystemBackground), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(provider.name)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func shortName(_ provider: MusicProvider) -> String {
+        switch provider {
+        case .netease: return "网易云"
+        case .qq: return "QQ"
+        case .kugou: return "酷狗"
+        case .qishui: return "汽水"
+        case .bodian: return "波点"
+        }
+    }
+
+    private func providerColor(_ provider: MusicProvider) -> Color {
+        switch provider {
+        case .netease: return Theme.accent
+        case .qq: return Color(red: 0.20, green: 0.78, blue: 0.35)
+        case .kugou: return Color(red: 0.15, green: 0.55, blue: 0.95)
+        case .qishui: return Color(red: 0.55, green: 0.35, blue: 0.95)
+        case .bodian: return Color(red: 0.95, green: 0.60, blue: 0.15)
+        }
+    }
+}
+#endif
+
 private struct StandardHomeView: View {
     private var phoneLayout = PhonePageLayout()
     @ObservedObject private var albumPages = HomeViewModel.shared.albumPages
@@ -283,7 +358,7 @@ private struct StandardHomeView: View {
         }
         .loadingCrossfade(model.loadingModules)
         .background(Theme.LikedMusic.background(colorScheme))
-        .appRootNavigationTitle(String(localized: "推荐"))
+        .appRootNavigationTitle(homeTitle)
         .task(id: likedCoverContext) {
             await loadLikedCovers(context: likedCoverContext)
         }
@@ -303,6 +378,14 @@ private struct StandardHomeView: View {
         .safeAreaInset(edge: .top) {
             PanelRefreshFailure(message: model.refreshError) { Task { await model.reload(loggedIn: account.isLoggedIn) } }
         }
+    }
+
+    private var homeTitle: String {
+        #if os(iOS)
+        homeGreetingTitle
+        #else
+        String(localized: "推荐")
+        #endif
     }
 
     private var homeBody: some View {
@@ -328,10 +411,18 @@ private struct StandardHomeView: View {
         }
     }
 
+    private var featureSkeletonRows: Int {
+        #if os(iOS)
+        1
+        #else
+        2
+        #endif
+    }
+
     private var featureSkeleton: some View {
             ScenePreservingScrollView(.horizontal, showsIndicators: false) {
                 VStack(spacing: Theme.Spacing.component) {
-                    ForEach(0..<2, id: \.self) { _ in
+                    ForEach(0..<featureSkeletonRows, id: \.self) { _ in
                         HStack(spacing: Theme.Spacing.component) {
                             ForEach(0..<6, id: \.self) { _ in
                                 SkeletonView(cornerRadius: 22)
@@ -342,7 +433,11 @@ private struct StandardHomeView: View {
                 }
                 .padding(.horizontal, phoneLayout.contentInset)
             }
+            #if os(iOS)
+            .frame(height: FeatureCard.height)
+            #else
             .frame(height: FeatureCard.height * 2 + 16)
+            #endif
             .pageHeaderTopPadding(8)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("正在加载推荐卡片")
@@ -374,13 +469,21 @@ private struct StandardHomeView: View {
 
     private var loadedBody: some View {
         LazyVStack(alignment: .leading, spacing: HomeLayout.sectionSpacing) {
+            #if os(iOS)
+            HomePlatformSelector()
+            #endif
             if showsDailySongRows {
                 dailySongRows.pageHeaderTopPadding(8)
             } else if !account.isLoggedIn, account.provider.supports(.dailySongs), model.radarPlaylists.isEmpty {
+                #if os(iOS)
+                // The iOS home shows platform content directly, with no login prompt.
+                EmptyView()
+                #else
                 // Daily picks, radar and FM are all personal; show the way in instead of an empty row.
                 HomeLoginPrompt(message: String(localized: "\(account.provider.dailySongsTitle)、私人推荐等内容需登录后查看"))
                     .padding(.horizontal, phoneLayout.contentInset)
                     .pageHeaderTopPadding(8)
+                #endif
             } else if account.provider == .netease || account.isLoggedIn || !model.radarPlaylists.isEmpty {
                 if model.loadingModules.contains(.features) {
                     featureSkeleton
@@ -503,7 +606,65 @@ private struct StandardHomeView: View {
 
     // MARK: - Feature cards
 
+    /// Beans-style single horizontal row of feature cards on iOS.
+    private var beansFeatureShelf: some View {
+        ScenePreservingScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Theme.Spacing.component) {
+                featureEntryCards(coverURLs: likedCoverURLs)
+                ForEach(model.radarPlaylists) { radar in
+                    radarFeatureCard(radar)
+                }
+            }
+            .padding(.horizontal, phoneLayout.contentInset)
+        }
+        .frame(height: FeatureCard.height)
+        .compatScrollClipDisabled()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("homeFeatureCards")
+    }
+
+    @ViewBuilder
+    private func featureEntryCards(coverURLs: [URL]) -> some View {
+        if account.isLoggedIn {
+            NavigationLink(value: Destination.daily) {
+                FeatureCard(
+                    title: account.provider == .qq ? "每日 30 首" : "每日推荐",
+                    subtitle: "根据你的口味每天更新",
+                    icon: "calendar",
+                    coverURL: model.dailyFirstCover?.resizedImageURL(384),
+                    showsDate: true
+                )
+            }
+            .buttonStyle(.interactiveCard)
+            .accessibilityIdentifier("homeFeatureCard-daily")
+
+            if account.provider.supports(.personalFM) {
+                Button {
+                    player.startFM()
+                } label: {
+                    FeatureCard(title: "私人漫游", subtitle: "随机探索", icon: "wave.3.right",
+                                collageURLs: Array(coverURLs.prefix(12)), showsCollage: true)
+                }
+                .buttonStyle(.interactiveCard)
+            }
+            if account.provider.supports(.intelligenceList) {
+                Button {
+                    startHeartbeatMode()
+                } label: {
+                    FeatureCard(title: "心动模式", subtitle: "只听喜欢的", icon: "heart.fill",
+                                collageURLs: Array((coverURLs.count > 12
+                                    ? Array(coverURLs.dropFirst(12)) : Array(coverURLs.reversed())).prefix(12)),
+                                showsCollage: true)
+                }
+                .buttonStyle(.interactiveCard)
+            }
+        }
+    }
+
     private var featureCards: some View {
+        #if os(iOS)
+        return AnyView(beansFeatureShelf)
+        #else
         let coverURLs = likedCoverURLs
         let entryCount = account.isLoggedIn ? 1 + (account.provider.supports(.personalFM) ? 1 : 0) + (account.provider.supports(.intelligenceList) ? 1 : 0) : 0
         let columns = max(entryCount, (entryCount + model.radarPlaylists.count + 1) / 2)
@@ -514,40 +675,7 @@ private struct StandardHomeView: View {
                                           resetKey: model.radarPlaylists.first?.id) { visibleCount in
             VStack(alignment: .leading, spacing: Theme.Spacing.component) {
                 HStack(spacing: Theme.Spacing.component) {
-                    if account.isLoggedIn {
-                        NavigationLink(value: Destination.daily) {
-                            FeatureCard(
-                                title: account.provider == .qq ? "每日 30 首" : "每日推荐",
-                                subtitle: "根据你的口味每天更新",
-                                icon: "calendar",
-                                coverURL: model.dailyFirstCover?.resizedImageURL(384),
-                                showsDate: true
-                            )
-                        }
-                        .buttonStyle(.interactiveCard)
-                        .accessibilityIdentifier("homeFeatureCard-daily")
-
-                        if account.provider.supports(.personalFM) {
-                            Button {
-                                player.startFM()
-                            } label: {
-                                FeatureCard(title: "私人漫游", subtitle: "随机探索", icon: "wave.3.right",
-                                            collageURLs: Array(coverURLs.prefix(12)), showsCollage: true)
-                            }
-                            .buttonStyle(.interactiveCard)
-                        }
-                        if account.provider.supports(.intelligenceList) {
-                            Button {
-                                startHeartbeatMode()
-                            } label: {
-                                FeatureCard(title: "心动模式", subtitle: "只听喜欢的", icon: "heart.fill",
-                                            collageURLs: Array((coverURLs.count > 12
-                                                ? Array(coverURLs.dropFirst(12)) : Array(coverURLs.reversed())).prefix(12)),
-                                            showsCollage: true)
-                            }
-                            .buttonStyle(.interactiveCard)
-                        }
-                    }
+                    featureEntryCards(coverURLs: coverURLs)
                     ForEach(model.radarPlaylists.prefix(min(firstRowRadarCount, visibleCount))) { radar in
                         radarFeatureCard(radar)
                     }
@@ -570,6 +698,7 @@ private struct StandardHomeView: View {
         .compatScrollClipDisabled()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("homeFeatureCards")
+        #endif
     }
 
     private func radarFeatureCard(_ radar: HomeViewModel.RadarPlaylist) -> some View {
@@ -845,6 +974,7 @@ struct HomeToplistsSection: View {
     @ObservedObject var model: HomeViewModel
     let contentInset: CGFloat
     @Environment(\.openDestination) private var openDestination
+    @Environment(\.colorScheme) private var colorScheme
     // Read, not observed: playback updates must not rebuild every chart row.
     private let player = PlayerService.shared
     private var phoneLayout = PhonePageLayout()
@@ -855,6 +985,7 @@ struct HomeToplistsSection: View {
     }
 
     @ScaledMetric(relativeTo: .body) private var chartRowHeight: CGFloat = Theme.Layout.trackRowHeight
+    @State private var showsAllCharts = false
 
     /// Chart header row, its divider block, then ten song rows 1pt apart like the song shelves.
     private var toplistHeight: CGFloat {
@@ -881,6 +1012,10 @@ struct HomeToplistsSection: View {
                                         showsHorizontalPanel: false,
                                         horizontalInset: Theme.Layout.trackListInset,
                                         fixedColumnWidth: Theme.Layout.homeSongColumnWidth)
+            #if os(iOS)
+            } else if !model.toplists.isEmpty {
+                beansToplistCard
+            #endif
             } else {
                 GeometryReader { geometry in
                     // Same column geometry as the home song shelves.
@@ -920,6 +1055,76 @@ struct HomeToplistsSection: View {
             }
         }
     }
+
+    #if os(iOS)
+    /// Beans-style grouped chart card: ranked chart rows with an expand-all footer.
+    private var beansToplistCard: some View {
+        let visible = showsAllCharts ? model.toplists : Array(model.toplists.prefix(3))
+        return VStack(spacing: 0) {
+            ForEach(Array(visible.enumerated()), id: \.element.id) { index, chart in
+                if index > 0 {
+                    Divider().padding(.leading, 104)
+                }
+                Button {
+                    openDestination(.playlist(chart.id))
+                } label: {
+                    HStack(spacing: Theme.Spacing.control) {
+                        Text("\(index + 1)")
+                            .font(Theme.Typography.sectionTitle.weight(.bold))
+                            .foregroundStyle(Theme.accent)
+                            .frame(width: 28)
+                        CachedAsyncImage(url: chart.coverImgUrl?.resizedImageURL(160), animated: false)
+                            .frame(width: 56, height: 56)
+                            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                            Text(chart.name)
+                                .font(Theme.Typography.trackTitle)
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            if let frequency = chart.updateFrequency, !frequency.isEmpty {
+                                Text(frequency)
+                                    .font(Theme.Typography.secondary)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        DisclosureChevron()
+                    }
+                    .padding(.horizontal, Theme.Spacing.component)
+                    .frame(height: 76)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("第 \(index + 1) 名，\(chart.name)")
+            }
+            if model.toplists.count > 3 {
+                Divider().padding(.leading, 104)
+                Button {
+                    withAnimation { showsAllCharts.toggle() }
+                } label: {
+                    HStack(spacing: Theme.Spacing.tight) {
+                        Text(showsAllCharts ? "收起" : "展开全部 (\(model.toplists.count))")
+                        Image(systemName: showsAllCharts ? "chevron.up" : "chevron.down")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .font(Theme.Typography.secondary.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .background(Theme.LikedMusic.surface(colorScheme), in: RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
+        )
+        .padding(.horizontal, contentInset)
+    }
+    #endif
 }
 
 /// Equatable on its data only: one chart finishing its load must not rebuild

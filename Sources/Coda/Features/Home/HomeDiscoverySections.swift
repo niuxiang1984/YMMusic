@@ -58,6 +58,10 @@ struct HomeDiscoverySections: View {
     private var visibleSlots: [HomeDiscoverySlot] {
         account.provider.homeDiscoverySlots.filter { slot in
             guard slot.showsSongRows == songRows else { return false }
+            #if os(iOS)
+            // The iOS home shows platform content directly; login-only modules stay hidden.
+            if !account.isLoggedIn, slot.requiresLogin(on: account.provider) { return false }
+            #endif
             guard account.provider == .bodian, !model.loadingSlots.contains(slot), !model.failedSlots.contains(slot) else { return true }
             if !account.isLoggedIn, slot.requiresLogin(on: account.provider) { return true }
             return model.contents[slot].map { !$0.isEmpty } ?? false

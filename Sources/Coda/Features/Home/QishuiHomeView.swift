@@ -15,9 +15,20 @@ struct QishuiHomeView: View {
     #endif
     private let layout = PhonePageLayout()
 
+    private var homeTitle: String {
+        #if os(iOS)
+        homeGreetingTitle
+        #else
+        String(localized: "推荐")
+        #endif
+    }
+
     var body: some View {
         ScenePreservingScrollView {
             LazyVStack(alignment: .leading, spacing: HomeLayout.sectionSpacing) {
+                #if os(iOS)
+                HomePlatformSelector()
+                #endif
                 listeningModes
                 HomeToplistsSection(model: charts, contentInset: layout.contentInset)
                 HomeDiscoverySections(model: discovery, songRows: false)
@@ -27,7 +38,7 @@ struct QishuiHomeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Theme.LikedMusic.background(colorScheme))
-        .appRootNavigationTitle(String(localized: "推荐"))
+        .appRootNavigationTitle(homeTitle)
         #if os(macOS)
         .task {
             let icons = await ListeningModeIcons.thumbnails.value
@@ -54,6 +65,12 @@ struct QishuiHomeView: View {
 
     @ViewBuilder
     private var listeningModes: some View {
+        #if os(iOS)
+        // The iOS home never shows login prompts; modes appear once signed in.
+        if account.isLoggedIn && !scenesExpired {
+            sceneGrid
+        }
+        #else
         if !account.isLoggedIn || scenesExpired {
             HomeLoginPrompt(message: String(localized: "听歌模式会根据你的口味连续推荐，需登录后使用"),
                             expired: account.isLoggedIn && scenesExpired)
@@ -61,6 +78,7 @@ struct QishuiHomeView: View {
         } else {
             sceneGrid
         }
+        #endif
     }
 
     private var sceneGrid: some View {

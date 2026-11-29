@@ -164,11 +164,22 @@ struct HomeSongRecommendationLists: View {
         }
     }
 
+    @ViewBuilder
     private var likedList: some View {
+        #if os(iOS)
+        // The iOS home never shows login prompts; personal lists appear once signed in.
+        if !needsLogin {
+            recommendationList(title: String(localized: "根据你喜爱的歌曲推荐"), tracks: model.likedTracks,
+                               error: model.likedError,
+                               emptyText: String(localized: "收藏一些喜欢的歌曲，发现更多相似音乐"),
+                               needsLogin: false)
+        }
+        #else
         recommendationList(title: String(localized: "根据你喜爱的歌曲推荐"), tracks: model.likedTracks,
                            error: model.likedError,
                            emptyText: needsLogin ? String(localized: "登录后发现你喜欢的音乐") : String(localized: "收藏一些喜欢的歌曲，发现更多相似音乐"),
                            needsLogin: needsLogin)
+        #endif
     }
 
     private var songList: some View {
