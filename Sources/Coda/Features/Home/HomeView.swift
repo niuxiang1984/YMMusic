@@ -1037,48 +1037,58 @@ struct HomeToplistsSection: View {
                                         showsHorizontalPanel: false,
                                         horizontalInset: Theme.Layout.trackListInset,
                                         fixedColumnWidth: Theme.Layout.homeSongColumnWidth)
-            #if os(iOS)
-            } else if !model.toplists.isEmpty {
-                beansToplistCard
-            #endif
             } else {
-                GeometryReader { geometry in
-                    // Same column geometry as the home song shelves.
-                    let available = geometry.size.width - 2 * Theme.Layout.trackListInset
-                    let peek: CGFloat = phoneLayout.isEnabled && model.toplists.count > 1 ? 20 : 0
-                    let width = max(1, min(Theme.Layout.homeSongColumnWidth, available - peek))
-                    HorizontalPagingScrollView(itemCount: model.toplists.count,
-                                               resetKey: model.toplists.first?.id, pageSize: 3,
-                                               horizontalInset: Theme.Layout.trackListInset,
-                                               spacing: Theme.Spacing.group) { visibleCount in
-                        LazyHStack(alignment: .top, spacing: Theme.Spacing.group) {
-                            ForEach(model.toplists.prefix(visibleCount)) { chart in
-                                HomeToplistPreview(
-                                    chart: chart,
-                                    reservedHeight: toplistHeight,
-                                    tracks: model.toplistTracks[chart.id],
-                                    previousRanks: model.toplistPreviousRanks[chart.id] ?? [:],
-                                    growthRatios: model.toplistGrowthRatios[chart.id] ?? [:],
-                                    failed: model.failedToplistIDs.contains(chart.id),
-                                    onRetry: { Task { await model.retryToplistTracks(id: chart.id) } },
-                                    onOpen: { openDestination(.playlist(chart.id)) },
-                                    onPlay: { track, tracks in
-                                        player.play(tracks: tracks, source: .playlist(chart.id), startAt: track,
-                                                    context: .playlist(id: chart.id, name: chart.name))
-                                    }
-                                )
-                                .equatable()
-                                .frame(width: width)
-                                .task { await model.loadToplistTracks(id: chart.id) }
-                            }
-                        }
-                    } placeholder: {
-                        EmptyView()
-                    }
+                #if os(iOS)
+                if !model.toplists.isEmpty {
+                    beansToplistCard
+                } else {
+                    toplistColumns
                 }
-                .frame(height: model.toplists.isEmpty ? 0 : toplistHeight)
+                #else
+                toplistColumns
+                #endif
             }
         }
+    }
+
+    /// Horizontally paged chart columns (the macOS layout; iOS uses it only
+    /// when no charts loaded, where its height collapses to zero).
+    private var toplistColumns: some View {
+        GeometryReader { geometry in
+            // Same column geometry as the home song shelves.
+            let available = geometry.size.width - 2 * Theme.Layout.trackListInset
+            let peek: CGFloat = phoneLayout.isEnabled && model.toplists.count > 1 ? 20 : 0
+            let width = max(1, min(Theme.Layout.homeSongColumnWidth, available - peek))
+            HorizontalPagingScrollView(itemCount: model.toplists.count,
+                                       resetKey: model.toplists.first?.id, pageSize: 3,
+                                       horizontalInset: Theme.Layout.trackListInset,
+                                       spacing: Theme.Spacing.group) { visibleCount in
+                LazyHStack(alignment: .top, spacing: Theme.Spacing.group) {
+                    ForEach(model.toplists.prefix(visibleCount)) { chart in
+                        HomeToplistPreview(
+                            chart: chart,
+                            reservedHeight: toplistHeight,
+                            tracks: model.toplistTracks[chart.id],
+                            previousRanks: model.toplistPreviousRanks[chart.id] ?? [:],
+                            growthRatios: model.toplistGrowthRatios[chart.id] ?? [:],
+                            failed: model.failedToplistIDs.contains(chart.id),
+                            onRetry: { Task { await model.retryToplistTracks(id: chart.id) } },
+                            onOpen: { openDestination(.playlist(chart.id)) },
+                            onPlay: { track, tracks in
+                                player.play(tracks: tracks, source: .playlist(chart.id), startAt: track,
+                                            context: .playlist(id: chart.id, name: chart.name))
+                            }
+                        )
+                        .equatable()
+                        .frame(width: width)
+                        .task { await model.loadToplistTracks(id: chart.id) }
+                    }
+                }
+            } placeholder: {
+                EmptyView()
+            }
+        }
+        .frame(height: model.toplists.isEmpty ? 0 : toplistHeight)
     }
 
     #if os(iOS)
