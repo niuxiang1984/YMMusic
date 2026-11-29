@@ -84,13 +84,8 @@ struct VinylArtworkView: View {
         .clipShape(Circle())
         .overlay {
             Circle()
-                .stroke(Color.white.opacity(0.45), lineWidth: max(1, size * 0.0025))
-                .padding(max(2, size * 0.008))
-        }
-        .overlay {
-            Circle()
-                .stroke(Color.white.opacity(0.14), lineWidth: 1)
-                .scaleEffect(1.01)
+                .stroke(Color.white.opacity(0.38), lineWidth: max(1, size * 0.002))
+                .padding(max(3, size * 0.014))
         }
     }
 
