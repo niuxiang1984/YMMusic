@@ -21,8 +21,10 @@ struct FlowingLightBackground: View {
                                    height: geo.size.width * glow.diameter)
                             .blur(radius: 55)
                             .position(
-                                x: geo.size.width * (glow.x + sin(t * glow.speed + glow.phase) * glow.swing),
-                                y: geo.size.height * (glow.y + cos(t * glow.speed * 0.8 + glow.phase) * glow.swing * 0.7)
+                                x: geo.size.width * (glow.x + glow.swing * (0.7 * sin(t * glow.speed + glow.phase)
+                                    + 0.3 * sin(t * glow.speed2 + glow.phase2))),
+                                y: geo.size.height * (glow.y + glow.swing * 0.8 * (0.7 * cos(t * glow.speed * 0.83 + glow.phase)
+                                    + 0.3 * cos(t * glow.speed2 * 1.13 + glow.phase2)))
                             )
                     }
                 }
@@ -44,22 +46,25 @@ struct FlowingLightBackground: View {
         let swing: Double
         let speed: Double
         let phase: Double
+        let speed2: Double
+        let phase2: Double
         let opacity: Double
         let color: Color
     }
 
     private var glows: [Glow] {
-        // Two large, faint mists — pink and pale green — drifting on slow
-        // sinusoidal paths, like Sollin's ambient flow.
+        // Two faint mists — pink (top-left) and pale green (bottom-right) —
+        // wandering irregularly inside their own corners so they never
+        // overlap. Dark mode is fainter still than light mode.
         if colorScheme == .dark {
             return [
-                Glow(x: 0.25, y: 0.22, diameter: 1.35, swing: 0.24, speed: 0.30, phase: 0.0, opacity: 0.30, color: Color(red: 0.95, green: 0.45, blue: 0.55)),
-                Glow(x: 0.80, y: 0.75, diameter: 1.30, swing: 0.22, speed: 0.24, phase: 2.4, opacity: 0.28, color: Color(red: 0.35, green: 0.85, blue: 0.60)),
+                Glow(x: 0.22, y: 0.18, diameter: 0.62, swing: 0.055, speed: 0.31, phase: 0.0, speed2: 0.53, phase2: 1.9, opacity: 0.11, color: Color(red: 1.00, green: 0.82, blue: 0.87)),
+                Glow(x: 0.78, y: 0.78, diameter: 0.62, swing: 0.055, speed: 0.27, phase: 2.4, speed2: 0.47, phase2: 4.1, opacity: 0.10, color: Color(red: 0.75, green: 0.96, blue: 0.85)),
             ]
         }
         return [
-            Glow(x: 0.25, y: 0.22, diameter: 1.35, swing: 0.24, speed: 0.30, phase: 0.0, opacity: 0.30, color: Color(red: 1.00, green: 0.72, blue: 0.78)),
-            Glow(x: 0.80, y: 0.75, diameter: 1.30, swing: 0.22, speed: 0.24, phase: 2.4, opacity: 0.28, color: Color(red: 0.62, green: 0.92, blue: 0.78)),
+            Glow(x: 0.22, y: 0.18, diameter: 0.62, swing: 0.055, speed: 0.31, phase: 0.0, speed2: 0.53, phase2: 1.9, opacity: 0.18, color: Color(red: 1.00, green: 0.80, blue: 0.85)),
+            Glow(x: 0.78, y: 0.78, diameter: 0.62, swing: 0.055, speed: 0.27, phase: 2.4, speed2: 0.47, phase2: 4.1, opacity: 0.16, color: Color(red: 0.72, green: 0.95, blue: 0.84)),
         ]
     }
 }
