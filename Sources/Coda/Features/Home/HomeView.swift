@@ -265,9 +265,11 @@ struct HomePlatformSelector: View {
             Task { try? await MusicAccountManager.shared.selectProvider(provider) }
         } label: {
             HStack(spacing: Theme.Spacing.tight) {
-                Circle()
-                    .fill(selected ? Color.white : providerColor(provider))
-                    .frame(width: 8, height: 8)
+                Image(logoName(provider))
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 18, height: 18)
+                    .accessibilityHidden(true)
                 Text(shortName(provider))
                     .font(Theme.Typography.secondary.weight(.semibold))
             }
@@ -291,13 +293,13 @@ struct HomePlatformSelector: View {
         }
     }
 
-    private func providerColor(_ provider: MusicProvider) -> Color {
+    private func logoName(_ provider: MusicProvider) -> String {
         switch provider {
-        case .netease: return Theme.accent
-        case .qq: return Color(red: 0.20, green: 0.78, blue: 0.35)
-        case .kugou: return Color(red: 0.15, green: 0.55, blue: 0.95)
-        case .qishui: return Color(red: 0.55, green: 0.35, blue: 0.95)
-        case .bodian: return Color(red: 0.95, green: 0.60, blue: 0.15)
+        case .netease: return "PlatformNetease"
+        case .qq: return "PlatformQQ"
+        case .kugou: return "PlatformKugou"
+        case .qishui: return "PlatformQishui"
+        case .bodian: return "PlatformBodian"
         }
     }
 }
