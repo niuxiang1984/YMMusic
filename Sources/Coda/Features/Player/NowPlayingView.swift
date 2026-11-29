@@ -588,8 +588,9 @@ struct NowPlayingView: View {
                 + metrics.transportHeight + metrics.transportGap
                 + (showsVolume ? metrics.volumeHeight + metrics.utilityGap : 0)
                 + metrics.utilityHeight
+            let lyricPreviewHeight: CGFloat = 106
             let coverSize = max(0, min(width,
-                available.size.height - controlsHeight - iPadMetadataHeight - 32))
+                available.size.height - controlsHeight - iPadMetadataHeight - lyricPreviewHeight - 24))
             VStack(spacing: 0) {
                 portraitArtworkLink(size: coverSize, expanded: true)
                     .background {
@@ -610,8 +611,11 @@ struct NowPlayingView: View {
                 .frame(width: controlsWidth, alignment: .center)
                 .frame(minHeight: iPadMetadataHeight)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 20)
-                .padding(.bottom, 12)
+                .padding(.top, 10)
+                .padding(.bottom, 4)
+                PortraitLyricPreview()
+                    .frame(width: controlsWidth, height: lyricPreviewHeight)
+                    .padding(.bottom, 8)
                 Color.clear.frame(height: controlsHeight)
                     .accessibilityHidden(true)
             }
@@ -1462,6 +1466,36 @@ private struct ActiveKaraokeLyricText: View {
         )
         .padding(-8) // Native drawing reserves room for glow and lifted ascenders.
         .id(cursor.seekRevision)
+    }
+}
+
+private struct PortraitLyricPreview: View {
+    @EnvironmentObject private var player: PlayerService
+    @ObservedObject private var cursor = PlayerService.shared.lyricsCursor
+
+    var body: some View {
+        VStack(spacing: 6) {
+            if let lyrics = player.lyrics, !lyrics.lines.isEmpty {
+                let active = cursor.activeIndex
+                    ?? lyrics.activeIndex(at: player.progress - player.lyricsTimeOffset)
+                    ?? 0
+                let start = min(max(active - 1, 0), max(lyrics.lines.count - 4, 0))
+                ForEach(0..<4, id: \.self) { slot in
+                    let index = start + slot
+                    Text(index < lyrics.lines.count ? lyrics.lines[index].text : " ")
+                        .font(.system(size: index == active ? 17 : 15,
+                                      weight: index == active ? .semibold : .regular))
+                        .foregroundStyle(.white.opacity(index == active ? 1 : 0.55))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, minHeight: 22)
+                }
+            } else {
+                Color.clear.frame(height: 106)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .accessibilityHidden(true)
     }
 }
 
