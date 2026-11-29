@@ -27,7 +27,7 @@ struct VinylArtworkView: View {
                                      y: geometry.size.height / 2 + size * 0.06)
                 ZStack {
                     Ellipse()
-                        .fill(Color.black.opacity(0.62))
+                        .fill(Color.black.opacity(0.8))
                         .frame(width: discSize * 0.94, height: discSize * 0.94)
                         .blur(radius: discSize * 0.045)
                         .position(x: center.x, y: center.y + discSize * 0.04)
