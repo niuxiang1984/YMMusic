@@ -29,11 +29,9 @@ extension View {
 private struct PageFormRows: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            content.listRowBackground(Color(uiColor: .secondarySystemBackground))
-        } else {
-            content
-        }
+        // Settings cards sit over the flowing-light backdrop: 60% opacity
+        // in both themes so the backdrop shows through.
+        content.listRowBackground(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.6))
         #else
         content
         #endif
