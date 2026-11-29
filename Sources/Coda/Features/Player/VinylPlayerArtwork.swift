@@ -10,7 +10,15 @@ struct VinylArtworkView: View {
 
     let image: PlatformImage?
     let isPlaying: Bool
-    let progressFraction: Double
+    let duration: TimeInterval
+    /// Progress lives on the playback clock, not on PlayerService, so the
+    /// tonearm must observe the clock itself; a fraction passed in from the
+    /// parent only refreshes when the parent happens to re-render.
+    @ObservedObject private var clock = PlayerService.shared.clock
+
+    private var progressFraction: Double {
+        duration > 0 ? clock.progress / duration : 0
+    }
     /// Disc diameter as a fraction of the frame's shorter side.
     var discScale: CGFloat = 0.80
     /// Vertical center offset as a fraction of the shorter side;

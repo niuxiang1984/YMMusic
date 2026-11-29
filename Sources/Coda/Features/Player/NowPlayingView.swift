@@ -635,7 +635,7 @@ struct NowPlayingView: View {
             Group {
                 if playerStyle == "vinyl", expanded {
                     VinylArtworkView(image: artworkImage, isPlaying: player.isPlaying,
-                                     progressFraction: player.duration > 0 ? player.progress / player.duration : 0)
+                                     duration: player.duration)
                 } else {
                     NowPlayingPortraitArtwork(image: artworkImage, isArtworkPage: expanded, isPlaying: player.isPlaying)
                 }
@@ -982,7 +982,7 @@ struct NowPlayingView: View {
             VStack(spacing: 0) {
                 if isVinyl {
                     VinylArtworkView(image: artworkImage, isPlaying: player.isPlaying,
-                                     progressFraction: player.duration > 0 ? player.progress / player.duration : 0,
+                                     duration: player.duration,
                                      discScale: 0.87, verticalOffset: 0)
                         .frame(width: coverSize, height: coverSize)
                         .accessibilityIdentifier("landscapePlayerArtwork")
