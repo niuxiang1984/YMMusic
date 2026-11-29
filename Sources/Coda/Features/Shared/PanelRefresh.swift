@@ -93,7 +93,7 @@ private struct PanelRefreshModifier: ViewModifier {
     let action: (Bool) async -> Void
 
     private var context: String {
-        "\(key):\(account.offlineScope ?? "pending"):\(phase):\(downloads.network.connected):\(revision)"
+        "\(key):\(account.provider.rawValue):\(account.offlineScope ?? "pending"):\(phase):\(downloads.network.connected):\(revision)"
     }
 
     func body(content: Content) -> some View {

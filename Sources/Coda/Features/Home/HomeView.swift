@@ -417,7 +417,7 @@ private struct StandardHomeView: View {
         let accountKey = account.provider == .netease
             ? account.authenticatedAccountID.map { "netease:\($0)" }
             : account.isLoggedIn ? "\(account.provider.rawValue):\(account.displayUserID)" : nil
-        return "\(accountKey ?? "guest"):\(account.likedTrackIDs.isEmpty)"
+        return "\(accountKey ?? "\(account.provider.rawValue):guest"):\(account.likedTrackIDs.isEmpty)"
     }
 
     private func refreshRecommendations(force: Bool = false) async {
