@@ -1243,6 +1243,25 @@ enum NeteaseAPI {
             playlistCount: type == .playlists ? total(results.map(\.playlistCount)) : nil)
     }
 
+    /// Search a single provider without switching the current platform.
+    static func search(provider: MusicProvider, _ keywords: String, type: SearchType,
+                       limit: Int = 30, offset: Int = 0) async throws -> SearchResult {
+        if provider == .netease {
+            if MusicProviderContext.shared.current == .netease {
+                return try await search(keywords, type: type, limit: limit, offset: offset)
+            }
+            let isolated = NeteaseClient(configuration: .ephemeral, persistsCookies: false)
+            let data = try await isolated.eapi("/cloudsearch/pc",
+                ["s": keywords, "type": type.rawValue,
+                 "limit": limit, "offset": offset, "total": true])
+            return try isolated.decoded(SearchResponse.self, from: data).result
+                ?? SearchResult(songs: nil, albums: nil, artists: nil, playlists: nil,
+                                songCount: nil, albumCount: nil, artistCount: nil, playlistCount: nil)
+        }
+        return try await PlatformMusicAPI.shared.search(keywords, type: type, limit: limit,
+                                                       offset: offset, providerOverride: provider)
+    }
+
     struct SearchSuggestResponse: Decodable {
         struct Body: Decodable {
             let songs: [Track]?

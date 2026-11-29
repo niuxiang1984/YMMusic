@@ -12,11 +12,12 @@ final class SearchViewModel: ObservableObject {
         var id: String { rawValue }
     }
 
+    enum Scope: Equatable {
+        case aggregate
+        case provider(MusicProvider)
+    }
+
     static func supports(_ tab: Tab, provider: MusicProvider) -> Bool {
-        #if os(iOS)
-        // Aggregate search covers every provider, so every tab is available.
-        return true
-        #else
         switch tab {
         case .all: return true
         case .songs: return provider.supports(.searchSongs)
@@ -24,22 +25,50 @@ final class SearchViewModel: ObservableObject {
         case .albums: return provider.supports(.searchAlbums)
         case .playlists: return provider.supports(.searchPlaylists)
         }
-        #endif
+    }
+
+    func supportsTab(_ tab: Tab) -> Bool {
+        switch scope {
+        case .aggregate:
+            #if os(iOS)
+            return true
+            #else
+            return Self.supports(tab, provider: MusicProviderContext.shared.current)
+            #endif
+        case .provider(let provider):
+            return Self.supports(tab, provider: provider)
+        }
     }
 
     private func searchSupported(_ keyword: String, _ type: NeteaseAPI.SearchType, _ limit: Int, _ offset: Int) async throws -> NeteaseAPI.SearchResult {
         let feature: MusicServiceFeature
         switch type { case .songs: feature = .searchSongs; case .artists: feature = .searchArtists; case .albums: feature = .searchAlbums; case .playlists: feature = .searchPlaylists }
         let supported: Bool
-        #if os(iOS)
-        supported = MusicProvider.allCases.contains(where: { $0.supports(feature) })
-        #else
-        supported = MusicProviderContext.shared.current.supports(feature)
-        #endif
+        switch scope {
+        case .aggregate:
+            #if os(iOS)
+            supported = MusicProvider.allCases.contains(where: { $0.supports(feature) })
+            #else
+            supported = MusicProviderContext.shared.current.supports(feature)
+            #endif
+        case .provider(let provider):
+            supported = provider.supports(feature)
+        }
         guard supported else {
             return .init(songs: nil, albums: nil, artists: nil, playlists: nil, songCount: nil, albumCount: nil, artistCount: nil, playlistCount: nil)
         }
-        return try await search(keyword, type, limit, offset)
+        return try await performSearch(keyword, type, limit, offset)
+    }
+
+    private func performSearch(_ keyword: String, _ type: NeteaseAPI.SearchType,
+                               _ limit: Int, _ offset: Int) async throws -> NeteaseAPI.SearchResult {
+        if usesInjectedLoader { return try await search(keyword, type, limit, offset) }
+        switch scope {
+        case .aggregate:
+            return try await search(keyword, type, limit, offset)
+        case .provider(let provider):
+            return try await NeteaseAPI.search(provider: provider, keyword, type: type, limit: limit, offset: offset)
+        }
     }
 
     private struct CardPage {
@@ -61,6 +90,7 @@ final class SearchViewModel: ObservableObject {
     @Published var errorMessage: String?
     var query: String
     @Published var tab: Tab = .all
+    @Published private(set) var scope: Scope = .aggregate
     @Published var songs: [Track] = []
     @Published var artists: [ArtistSummary] = []
     @Published var albums: [AlbumSummary] = []
@@ -77,9 +107,11 @@ final class SearchViewModel: ObservableObject {
     @Published private var loadingCards: Set<Tab> = []
     @Published private var cardErrors: [Tab: String] = [:]
     private let search: Loader
+    private let usesInjectedLoader: Bool
 
     init(query: String, search: Loader? = nil) {
         self.query = query
+        self.usesInjectedLoader = search != nil
         if let search {
             self.search = search
         } else {
@@ -93,10 +125,21 @@ final class SearchViewModel: ObservableObject {
 
     func setQuery(_ newQuery: String) {
         guard newQuery != query else { return }
+        query = newQuery
+        resetResults()
+    }
+
+    func setScope(_ newScope: Scope) {
+        guard newScope != scope else { return }
+        scope = newScope
+        if !supportsTab(tab) { tab = .all }
+        resetResults()
+    }
+
+    private func resetResults() {
         generation = UUID()
         isLoading = false
         errorMessage = nil
-        query = newQuery
         isLoadingMoreSongs = false
         hasMoreSongs = false
         songPageError = nil
@@ -155,7 +198,7 @@ final class SearchViewModel: ObservableObject {
                 case .albums: type = .albums
                 default: type = .playlists
                 }
-                let result = try await search(trimmed, type, tab == .songs ? 100 : 50, 0)
+                let result = try await performSearch(trimmed, type, tab == .songs ? 100 : 50, 0)
                 guard !Task.isCancelled, generation == request else { return }
                 switch tab {
                 case .songs:
@@ -198,7 +241,7 @@ final class SearchViewModel: ObservableObject {
         songPageError = nil
         defer { if generation == request { isLoadingMoreSongs = false } }
         do {
-            let result = try await search(keyword, .songs, limit, offset)
+            let result = try await performSearch(keyword, .songs, limit, offset)
             guard !Task.isCancelled, generation == request, tab == activeTab else { return }
             let page = result.songs ?? []
             var seen = Set(songs.map(\.id))
@@ -239,7 +282,7 @@ final class SearchViewModel: ObservableObject {
         cardErrors[kind] = nil
         defer { if generation == request { loadingCards.remove(kind) } }
         do {
-            let result = try await search(query.trimmingCharacters(in: .whitespacesAndNewlines), type, limit, page.offset)
+            let result = try await performSearch(query.trimmingCharacters(in: .whitespacesAndNewlines), type, limit, page.offset)
             guard !Task.isCancelled, generation == request, tab == activeTab else { return }
             let count: Int
             let total: Int?
@@ -308,7 +351,7 @@ struct SearchView: View {
         .appRootNavigationTitle(searchText.isEmpty
                                 ? String(localized: "探索")
                                 : String(localized: "搜索：\(searchText)"))
-        .task(id: "\(model.tab.rawValue):\(searchText)") {
+        .task(id: "\(model.tab.rawValue):\(String(describing: model.scope)):\(searchText)") {
             do { try await Task.sleep(nanoseconds: 400_000_000) } catch { return }
             await model.load(tab: model.tab)
         }
@@ -351,10 +394,71 @@ struct SearchView: View {
         }
     }
 
+    #if os(iOS)
+    private var scopeSelector: some View {
+        Menu {
+            Button {
+                model.setScope(.aggregate)
+            } label: {
+                Label {
+                    Text("聚合搜索")
+                } icon: {
+                    Image("PlatformAggregate")
+                }
+                if model.scope == .aggregate { Image(systemName: "checkmark") }
+            }
+            Divider()
+            ForEach(MusicProvider.allCases) { provider in
+                Button {
+                    model.setScope(.provider(provider))
+                } label: {
+                    Label {
+                        Text(provider.name)
+                    } icon: {
+                        Image(scopeLogoName(provider))
+                    }
+                    if model.scope == .provider(provider) { Image(systemName: "checkmark") }
+                }
+            }
+        } label: {
+            Image(scopeIconName)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 30, height: 30)
+                .clipShape(Circle())
+                .frame(width: 38, height: 38)
+                .compatGlass(interactive: true, in: Circle())
+                .contentShape(Circle())
+        }
+        .accessibilityLabel("搜索范围")
+    }
+
+    private var scopeIconName: String {
+        switch model.scope {
+        case .aggregate: return "PlatformAggregate"
+        case .provider(let provider): return scopeLogoName(provider)
+        }
+    }
+
+    private func scopeLogoName(_ provider: MusicProvider) -> String {
+        switch provider {
+        case .netease: return "PlatformNetease"
+        case .qq: return "PlatformQQ"
+        case .kugou: return "PlatformKugou"
+        case .qishui: return "PlatformQishui"
+        case .bodian: return "PlatformBodian"
+        }
+    }
+    #endif
+
     private var inlineSearchField: some View {
         HStack(spacing: Theme.Spacing.small) {
+            #if os(iOS)
+            scopeSelector
+            #else
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
+            #endif
             TextField("搜索歌曲、歌手、专辑、歌单", text: $searchText)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
@@ -480,7 +584,7 @@ struct SearchView: View {
 
     private var tabPicker: some View {
         Picker("", selection: $model.tab) {
-            ForEach(SearchViewModel.Tab.allCases.filter { SearchViewModel.supports($0, provider: MusicProviderContext.shared.current) }) { tab in
+            ForEach(SearchViewModel.Tab.allCases.filter { model.supportsTab($0) }) { tab in
                 Text(LocalizedStringKey(tab.rawValue)).tag(tab)
             }
         }
