@@ -920,13 +920,88 @@ enum NeteaseAPI {
     /// jar without reading or changing the listener's current login.
     static func songDownloadResource(track: Track, level: String, accountScope: String,
                                      client: NeteaseClient = .shared) async throws -> OfflineAudioResource {
+        #if os(iOS)
+        // Imported sources keep the same priority for downloads as playback.
+        let custom = await UnblockResolver.resolve(
+            track, quality: AudioQuality(rawValue: level) ?? .exhigh,
+            excluding: [.netease, .qq, .kugou, .qishui])
+        if let source = custom.source {
+            return try await genericDownloadResource(url: source.url, track: track, level: level, accountScope: accountScope)
+        }
+        #endif
         if track.sourceProvider == .kugou { return try await PlatformMusicAPI.shared.downloadResource(track: track, level: level, accountScope: accountScope) }
-        guard track.sourceProvider == .netease else { throw MusicProviderError.unsupported }
-        let effectiveClient = MusicProviderContext.shared.current == .netease
-            ? client
-            : NeteaseClient(configuration: .ephemeral, persistsCookies: false)
-        let data = try await songDownloadURL(id: track.id, level: level, client: effectiveClient, allowsCrossProvider: true)
-        return try downloadResource(data: data, track: track, accountScope: accountScope)
+        if track.sourceProvider == .netease {
+            let effectiveClient = MusicProviderContext.shared.current == .netease
+                ? client
+                : NeteaseClient(configuration: .ephemeral, persistsCookies: false)
+            let data = try await songDownloadURL(id: track.id, level: level, client: effectiveClient, allowsCrossProvider: true)
+            return try downloadResource(data: data, track: track, accountScope: accountScope)
+        }
+        #if os(iOS)
+        return try await genericPlatformDownloadResource(track: track, level: level, accountScope: accountScope)
+        #else
+        throw MusicProviderError.unsupported
+        #endif
+    }
+
+    /// Generic download resource for platforms without a verified download
+    /// API: the track's own playback URL first, then cross-source matches.
+    private static func genericPlatformDownloadResource(track: Track, level: String,
+                                                        accountScope: String) async throws -> OfflineAudioResource {
+        if let song = track.platformSong {
+            await PlatformMusicAPI.shared.restore(track)
+            if let data = try? await PlatformMusicAPI.shared.playbackSongURL(trackID: track.id, song: song, level: level),
+               data.freeTrialInfo == nil, let raw = data.url, let url = URL(string: raw),
+               ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+                return try genericDownloadResource(data: data, url: url, track: track, level: level, accountScope: accountScope)
+            }
+        }
+        let resolution = await UnblockResolver.resolve(track, quality: AudioQuality(rawValue: level) ?? .exhigh)
+        if let source = resolution.source {
+            return try await genericDownloadResource(url: source.url, track: track, level: level, accountScope: accountScope)
+        }
+        throw OfflineAudioError.unavailable
+    }
+
+    private static func genericDownloadResource(data: SongURLData, url: URL, track: Track, level: String,
+                                                accountScope: String) throws -> OfflineAudioResource {
+        let format = OfflineAudioFormat(rawValue: (data.type ?? url.pathExtension).lowercased()) ?? .mp3
+        let duration = track.duration > 0 ? track.duration : Double(data.time) / 1000
+        guard duration > 0 else { throw OfflineAudioError.unavailable }
+        let byteCount = data.size > 0 ? Int64(data.size) : Int64(duration * 16_000)
+        let identity = OfflineAudioIdentity(accountScope: accountScope, trackID: track.id,
+                                            source: track.sourceProvider.rawValue,
+                                            quality: data.level ?? level, format: format,
+                                            contentMD5: String(repeating: "0", count: 32))
+        let descriptor = OfflineAudioDescriptor(identity: identity, byteCount: byteCount, duration: duration)
+        try descriptor.validate()
+        return OfflineAudioResource(descriptor: descriptor, url: url)
+    }
+
+    private static func genericDownloadResource(url: URL, track: Track, level: String,
+                                                accountScope: String) async throws -> OfflineAudioResource {
+        guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { throw OfflineAudioError.unavailable }
+        guard track.duration > 0 else { throw OfflineAudioError.unavailable }
+        var byteCount = Int64(track.duration * 16_000)
+        var format = OfflineAudioFormat(rawValue: url.pathExtension.lowercased()) ?? .mp3
+        var request = URLRequest(url: url)
+        request.httpMethod = "HEAD"
+        if let (_, response) = try? await URLSession.shared.data(for: request),
+           let http = response as? HTTPURLResponse {
+            if http.expectedContentLength > 0 { byteCount = http.expectedContentLength }
+            if let mime = http.mimeType?.lowercased() {
+                if mime.contains("flac") { format = .flac }
+                else if mime.contains("mp4") || mime.contains("m4a") || mime.contains("aac") { format = .m4a }
+                else if mime.contains("mpeg") || mime.contains("mp3") { format = .mp3 }
+            }
+        }
+        let identity = OfflineAudioIdentity(accountScope: accountScope, trackID: track.id,
+                                            source: track.sourceProvider.rawValue,
+                                            quality: level, format: format,
+                                            contentMD5: String(repeating: "0", count: 32))
+        let descriptor = OfflineAudioDescriptor(identity: identity, byteCount: byteCount, duration: track.duration)
+        try descriptor.validate()
+        return OfflineAudioResource(descriptor: descriptor, url: url)
     }
 
     static func songDownloadURL(id: Int, level: String, client: NeteaseClient = .shared,

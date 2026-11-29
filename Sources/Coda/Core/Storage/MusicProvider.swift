@@ -155,9 +155,15 @@ extension Track {
         platformSong.flatMap { MusicProvider(rawValue: $0.source.rawValue) } ?? .netease
     }
 
-    /// Whether this track's own platform offers a verified download resource.
+    /// Whether this track can be downloaded: on iOS every platform resolves
+    /// through custom sources or a generic playback URL; elsewhere only
+    /// platforms with a verified download resource qualify.
     var supportsDownload: Bool {
+        #if os(iOS)
+        platformSong?.kugouCloud == nil
+        #else
         sourceProvider.supportsDownloads && platformSong?.kugouCloud == nil
+        #endif
     }
 }
 func providerLocalized(_ chinese: String, _ english: String) -> String {

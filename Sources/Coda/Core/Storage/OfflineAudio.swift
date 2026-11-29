@@ -59,7 +59,7 @@ struct OfflineAudioDescriptor: Codable, Equatable {
 
     func validate() throws {
         let validTrack = (identity.source == "netease" && identity.trackID > 0)
-            || (identity.source == "kugou" && identity.trackID < 0 && identity.accountScope.hasPrefix("kugou:"))
+            || (["kugou", "qq", "qishui", "bodian"].contains(identity.source) && identity.trackID < 0)
         guard !identity.accountScope.isEmpty, validTrack, !identity.quality.isEmpty,
               identity.contentMD5.count == 32,
               identity.contentMD5.allSatisfy({ $0.isASCII && $0.isHexDigit }),

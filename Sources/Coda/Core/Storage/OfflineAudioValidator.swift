@@ -6,14 +6,20 @@ enum OfflineAudioValidator {
     /// Read both encoded bytes and decoded frames. An HTTP 200 or a playable
     /// header is insufficient evidence that the complete song arrived.
     static func validate(url: URL, descriptor: OfflineAudioDescriptor) throws {
-        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
-        guard size.map(Int64.init) == descriptor.byteCount else { throw OfflineAudioError.incomplete }
-        let file = try FileHandle(forReadingFrom: url)
-        defer { try? file.close() }
-        var digest = Insecure.MD5()
-        while let data = try file.read(upToCount: 256 * 1024), !data.isEmpty { digest.update(data: data) }
-        let checksum = digest.finalize().map { String(format: "%02x", $0) }.joined()
-        guard checksum == descriptor.identity.contentMD5.lowercased() else { throw OfflineAudioError.checksumMismatch }
+        // Generic resources (custom sources, QQ/Qishui/Bodian playback URLs)
+        // carry a zero MD5 sentinel: no expected size or checksum exists, so
+        // completeness rests on the full decode and duration checks below.
+        let isGeneric = descriptor.identity.contentMD5 == String(repeating: "0", count: 32)
+        if !isGeneric {
+            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+            guard size.map(Int64.init) == descriptor.byteCount else { throw OfflineAudioError.incomplete }
+            let file = try FileHandle(forReadingFrom: url)
+            defer { try? file.close() }
+            var digest = Insecure.MD5()
+            while let data = try file.read(upToCount: 256 * 1024), !data.isEmpty { digest.update(data: data) }
+            let checksum = digest.finalize().map { String(format: "%02x", $0) }.joined()
+            guard checksum == descriptor.identity.contentMD5.lowercased() else { throw OfflineAudioError.checksumMismatch }
+        }
         do {
             let audio = try AVAudioFile(forReading: url)
             guard let buffer = AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: 16_384),
