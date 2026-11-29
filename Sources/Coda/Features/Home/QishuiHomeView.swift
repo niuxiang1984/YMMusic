@@ -43,7 +43,7 @@ struct QishuiHomeView: View {
             .pageHeaderTopPadding(layout.contentInset)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Theme.LikedMusic.background(colorScheme))
+        .background { HomeBackground(colorScheme: colorScheme) }
         .appRootNavigationTitle(homeTitle)
         #if os(macOS)
         .task {

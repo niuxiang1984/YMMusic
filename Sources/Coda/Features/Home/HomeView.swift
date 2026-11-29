@@ -376,7 +376,7 @@ private struct StandardHomeView: View {
             homeBody
         }
         .loadingCrossfade(model.loadingModules)
-        .background(Theme.LikedMusic.background(colorScheme))
+        .background { HomeBackground(colorScheme: colorScheme) }
         .appRootNavigationTitle(homeTitle)
         .task(id: likedCoverContext) {
             await loadLikedCovers(context: likedCoverContext)
