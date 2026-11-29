@@ -257,6 +257,7 @@ private struct PlayerFavoriteButtonBody: View {
     let side: CGFloat
     let tint: Color
     @EnvironmentObject private var account: AccountStore
+    @ObservedObject private var localFavorites = LocalFavoritesStore.shared
     @State private var feedbackTrigger = 0
     @State private var isUpdating = false
 
@@ -268,7 +269,11 @@ private struct PlayerFavoriteButtonBody: View {
             isUpdating = true
             Task { @MainActor in
                 defer { isUpdating = false }
-                await account.toggleLike(trackID: trackID)
+                if let track = PlayerService.shared.currentTrack, track.id == trackID {
+                    await account.toggleFavorite(track: track)
+                } else {
+                    await account.toggleLike(trackID: trackID)
+                }
                 if !liked, account.sessionRevision == session, account.isLiked(trackID) {
                     feedbackTrigger += 1
                 }

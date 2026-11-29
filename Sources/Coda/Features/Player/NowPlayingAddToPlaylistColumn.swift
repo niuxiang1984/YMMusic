@@ -17,6 +17,9 @@ struct AddToPlaylistContent: View {
     var isPlayerPanel = false
     let onClose: () -> Void
     @EnvironmentObject private var account: AccountStore
+    #if os(iOS)
+    @ObservedObject private var localPlaylists = LocalPlaylistsStore.shared
+    #endif
     @Environment(\.nowPlayingFlushPanelEdges) private var flushPanelEdges
     @State private var query = ""
     @State private var newName = ""
@@ -33,6 +36,22 @@ struct AddToPlaylistContent: View {
         account.createdPlaylists.filter {
             query.isEmpty || $0.name.localizedStandardContains(query)
         }
+    }
+
+    #if os(iOS)
+    private var localPlaylistMatches: [LocalPlaylist] {
+        localPlaylists.playlists.filter {
+            query.isEmpty || $0.name.localizedStandardContains(query)
+        }
+    }
+    #endif
+
+    private var hasNoPlaylists: Bool {
+        #if os(iOS)
+        playlists.isEmpty && localPlaylistMatches.isEmpty
+        #else
+        playlists.isEmpty
+        #endif
     }
 
     var body: some View {
@@ -78,11 +97,17 @@ struct AddToPlaylistContent: View {
                 LazyVStack(spacing: 0) {
                     creationRow
                     Divider().overlay(separator)
+                    #if os(iOS)
+                    ForEach(localPlaylistMatches) { playlist in
+                        localPlaylistRow(playlist)
+                        Divider().overlay(separator)
+                    }
+                    #endif
                     ForEach(playlists) { playlist in
                         playlistRow(playlist)
                         Divider().overlay(separator)
                     }
-                    if playlists.isEmpty {
+                    if hasNoPlaylists {
                         Text(query.isEmpty ? "还没有创建歌单" : "没有找到匹配的歌单")
                             .foregroundStyle(secondaryForeground)
                             .frame(maxWidth: .infinity, minHeight: 100)
@@ -220,6 +245,52 @@ struct AddToPlaylistContent: View {
         .accessibilityValue(contains ? "已包含这首歌" : "未收藏")
     }
 
+    #if os(iOS)
+    private func localPlaylistRow(_ playlist: LocalPlaylist) -> some View {
+        let contains = playlist.tracks.contains { $0.id == track.id }
+        return Button {
+            if contains {
+                ToastCenter.shared.show("歌单已包含这首歌")
+                onClose()
+            } else {
+                LocalPlaylistsStore.shared.addTrack(track, to: playlist.id)
+                ToastCenter.shared.show("已收藏到「\(playlist.name)」")
+                onClose()
+            }
+        } label: {
+            HStack(spacing: Theme.Spacing.component) {
+                AsyncImage(url: playlist.coverURL.flatMap { URL(string: $0) }) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        Image(systemName: "music.note.list")
+                            .foregroundStyle(secondaryForeground)
+                    }
+                }
+                .frame(width: 48, height: 48)
+                .background(.primary.opacity(0.06))
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                    Text(playlist.name).font(Theme.Typography.body.weight(.semibold))
+                    Text("\(playlist.tracks.count) 首" + (contains ? " · 已包含这首歌" : ""))
+                        .font(Theme.Typography.secondary).foregroundStyle(secondaryForeground)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 4)
+                if contains {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 25, weight: .regular))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 44, height: 44)
+                }
+            }
+            .padding(.vertical, Theme.Spacing.control)
+            .contentShape(Rectangle())
+        }
+        .accessibilityValue(contains ? "已包含这首歌" : "未收藏")
+    }
+    #endif
+
     private func loadMembership() async {
         included = []
         let scope = account.offlineScope
@@ -240,7 +311,24 @@ struct AddToPlaylistContent: View {
     private func save(to playlist: PlaylistSummary? = nil) {
         guard !isSaving else { return }
         guard account.isLoggedIn else {
+            #if os(iOS)
+            // Signed out, creating a playlist keeps it on-device, matching
+            // the music library's local playlists.
+            let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else {
+                ToastCenter.shared.show("请输入歌单名称")
+                return
+            }
+            isNameFocused = false
+            LocalPlaylistsStore.shared.create(name: name)
+            if let created = LocalPlaylistsStore.shared.playlists.first {
+                LocalPlaylistsStore.shared.addTrack(track, to: created.id)
+            }
+            ToastCenter.shared.show("已收藏到「\(name)」")
+            onClose()
+            #else
             ToastCenter.shared.show("登录后即可收藏歌曲")
+            #endif
             return
         }
         let name = playlist?.name ?? newName.trimmingCharacters(in: .whitespacesAndNewlines)

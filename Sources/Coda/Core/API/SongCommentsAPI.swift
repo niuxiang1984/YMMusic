@@ -5,6 +5,11 @@ extension NeteaseAPI {
                              before: Double = 0, limit: Int = 20,
                              using client: NeteaseClient = .shared) async throws -> SongCommentsPage {
         if id < 0 {
+            // A restored playback session may not be in the catalog yet;
+            // re-register the current track's snapshot so its comments load.
+            if let track = PlayerService.shared.currentTrack, track.id == id {
+                PlatformMusicAPI.shared.restore(track)
+            }
             return try await PlatformMusicAPI.shared.comments(id: id, sort: sort, offset: offset, limit: limit)
         }
         let resource = "R_SO_4_\(id)"

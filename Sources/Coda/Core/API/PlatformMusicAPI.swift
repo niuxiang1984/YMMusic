@@ -1138,7 +1138,9 @@ extension PlatformMusicAPI {
     }
     func comments(id: Int, sort: SongCommentSort, offset: Int, limit: Int) async throws -> SongCommentsPage {
         let ticket = MusicProviderContext.shared.ticket
-        let item = try song(id)
+        // Comments follow the track's own platform, so the catalog lookup
+        // must not require the track to belong to the current provider.
+        guard let item = catalog.songs[id] else { throw MusicProviderError.missingTrack }
         let itemProvider = source(item.source)
         if itemProvider == .netease {
             return try await NeteaseAPI.songComments(id: item.id, sort: sort, offset: offset, limit: limit)

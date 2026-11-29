@@ -250,8 +250,15 @@ final class AccountStore: ObservableObject {
     /// on-device instead of syncing them to the platform account.
     func toggleFavorite(track: Track) async {
         #if os(iOS)
-        guard isLoggedIn else {
+        // Guests and tracks from another platform keep favorites on-device:
+        // the platform like APIs only accept their own catalog ids, so a
+        // cross-platform like would fail and roll back.
+        let trackProvider = track.platformSong.map {
+            MusicProvider(rawValue: $0.source.rawValue) ?? .netease
+        } ?? .netease
+        guard isLoggedIn, trackProvider == provider else {
             LocalFavoritesStore.shared.toggle(track)
+            libraryRevision += 1
             NowPlayingManager.shared.refreshLikeState()
             return
         }
@@ -264,6 +271,7 @@ final class AccountStore: ObservableObject {
         if !isLoggedIn {
             if let track = PlayerService.shared.currentTrack, track.id == trackID {
                 LocalFavoritesStore.shared.toggle(track)
+                libraryRevision += 1
                 NowPlayingManager.shared.refreshLikeState()
             }
             return
