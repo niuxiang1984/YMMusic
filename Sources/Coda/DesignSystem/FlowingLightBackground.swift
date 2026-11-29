@@ -78,18 +78,18 @@ struct FlowingLightBackground: View {
     }
 
     private var glows: [Glow] {
-        // Two mists — pink and green — wandering irregularly across the
+        // Two mists — red and green — wandering irregularly across the
         // whole screen without overlapping. Dark mode stays a touch
         // fainter than light mode.
         if colorScheme == .dark {
             return [
-                Glow(index: 0, diameter: 1.15, speed: 0.31, phase: 0.0, speed2: 0.53, phase2: 1.9, opacity: 0.16, color: Color(red: 1.00, green: 0.74, blue: 0.80)),
-                Glow(index: 1, diameter: 1.15, speed: 0.27, phase: 2.4, speed2: 0.47, phase2: 4.1, opacity: 0.15, color: Color(red: 0.58, green: 0.94, blue: 0.74)),
+                Glow(index: 0, diameter: 1.4, speed: 0.17, phase: 0.0, speed2: 0.29, phase2: 1.9, opacity: 0.16, color: Color(red: 0.96, green: 0.34, blue: 0.38)),
+                Glow(index: 1, diameter: 1.4, speed: 0.15, phase: 2.4, speed2: 0.26, phase2: 4.1, opacity: 0.15, color: Color(red: 0.58, green: 0.94, blue: 0.74)),
             ]
         }
         return [
-            Glow(index: 0, diameter: 1.15, speed: 0.31, phase: 0.0, speed2: 0.53, phase2: 1.9, opacity: 0.22, color: Color(red: 1.00, green: 0.78, blue: 0.84)),
-            Glow(index: 1, diameter: 1.15, speed: 0.27, phase: 2.4, speed2: 0.47, phase2: 4.1, opacity: 0.20, color: Color(red: 0.68, green: 0.95, blue: 0.80)),
+            Glow(index: 0, diameter: 1.4, speed: 0.17, phase: 0.0, speed2: 0.29, phase2: 1.9, opacity: 0.22, color: Color(red: 1.00, green: 0.42, blue: 0.45)),
+            Glow(index: 1, diameter: 1.4, speed: 0.15, phase: 2.4, speed2: 0.26, phase2: 4.1, opacity: 0.20, color: Color(red: 0.68, green: 0.95, blue: 0.80)),
         ]
     }
 }
