@@ -29,7 +29,7 @@ struct QishuiHomeView: View {
                 #if os(iOS)
                 HomePlatformSelector {
                     Task {
-                        async let chartsLoad: Void = charts.load()
+                        async let chartsLoad: Void = charts.load(loggedIn: account.isLoggedIn, force: true)
                         async let discoveryLoad: Void = discovery.load(force: true)
                         _ = await (chartsLoad, discoveryLoad)
                     }
