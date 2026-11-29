@@ -240,8 +240,8 @@ var homeGreetingTitle: String {
 
 #if os(iOS)
 /// Beans-style platform switcher at the top-left of the iOS home: the current
-/// platform's logo sits in a circle, tapping it opens the platform list, and
-/// picking one switches the home to that platform's content directly.
+/// platform's logo sits in a liquid-glass circle, tapping it opens the platform
+/// list, and picking one switches the home to that platform's content directly.
 struct HomePlatformSelector: View {
     var onRefresh: (() -> Void)?
     @EnvironmentObject private var account: AccountStore
@@ -270,9 +270,11 @@ struct HomePlatformSelector: View {
                 Image(logoName(account.provider))
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 40)
                     .clipShape(Circle())
-                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                    .frame(width: 48, height: 48)
+                    .compatGlass(interactive: true, in: Circle())
+                    .contentShape(Circle())
             }
             .accessibilityLabel("切换平台，当前\(account.provider.name)")
 
@@ -285,8 +287,9 @@ struct HomePlatformSelector: View {
                 Button(action: onRefresh) {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 16, weight: .semibold))
-                        .frame(width: 40, height: 40)
-                        .background(Color(uiColor: .secondarySystemBackground), in: Circle())
+                        .frame(width: 44, height: 44)
+                        .compatGlass(interactive: true, in: Circle())
+                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("刷新")
