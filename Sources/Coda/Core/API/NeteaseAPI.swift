@@ -1097,10 +1097,14 @@ enum NeteaseAPI {
     // MARK: - Albums
 
     static func album(id: Int) async throws -> AlbumDetailResponse {
-        if MusicProviderContext.shared.current != .netease { return try await PlatformMusicAPI.shared.album(id: id) }
-        try MusicProviderContext.shared.requireNetease()
+        if id < 0 { return try await PlatformMusicAPI.shared.album(id: id) }
         guard id > 0 else { throw MusicProviderError.missingTrack }
-        return try await eapi(AlbumDetailResponse.self, "/v1/album/\(id)")
+        if MusicProviderContext.shared.current == .netease {
+            return try await eapi(AlbumDetailResponse.self, "/v1/album/\(id)")
+        }
+        let isolated = NeteaseClient(configuration: .ephemeral, persistsCookies: false)
+        let data = try await isolated.eapi("/v1/album/\(id)")
+        return try isolated.decoded(AlbumDetailResponse.self, from: data)
     }
 
     struct NewAlbumsResponse: Decodable {

@@ -203,6 +203,13 @@ final class PlatformMusicAPI {
         registerKugouReferences(song)
         registerQishuiReferences(song)
         registerBodianReferences(song)
+        if song.source == .qq, let mid = song.qqAlbumMID, !mid.isEmpty {
+            let id = Self.identifier(provider: .qq, kind: "album", value: mid)
+            if catalog.albums[id] == nil {
+                catalog.albums[id] = .init(id: mid, name: song.album, artistName: song.artists,
+                                           coverURL: song.coverURL, source: .qq)
+            }
+        }
         catalog.songs[track.id] = Self.preferredPlaybackMetadata(cached: catalog.songs[track.id], incoming: song)
     }
 
@@ -1089,13 +1096,15 @@ extension PlatformMusicAPI {
     }
     /// Album contents are scoped to the service album ID, never its title alone.
     func album(id: Int) async throws -> AlbumDetailResponse {
-        guard provider.supports(.albumDetail) else { throw MusicProviderError.unsupported }
         for song in Array(catalog.songs.values) { registerKugouReferences(song) }
-        guard let item = catalog.albums[id], source(item.source) == provider else { throw MusicProviderError.missingTrack }
-        let ticket = MusicProviderContext.shared.ticket
-        if provider == .qishui {
+        if catalog.albums[id] == nil, let current = PlayerService.shared.currentTrack, current.album.id == id {
+            restore(current)
+        }
+        guard let item = catalog.albums[id] else { throw MusicProviderError.missingTrack }
+        let itemProvider = source(item.source)
+        guard itemProvider.supports(.albumDetail) else { throw MusicProviderError.unsupported }
+        if itemProvider == .qishui {
             let (metadata, artist, songs) = try await QishuiMusicAPI.shared.albumDetail(item.id)
-            try MusicProviderContext.shared.check(ticket)
             var object: [String: Any] = ["id": id, "name": metadata?.name ?? item.name, "size": songs.count,
                 "picUrl": (metadata?.coverURL ?? item.coverURL)?.absoluteString ?? ""]
             if let artist {
@@ -1106,9 +1115,8 @@ extension PlatformMusicAPI {
             let detail = try Self.decode(AlbumDetail.self, object)
             return .init(album: detail, songs: try tracks(songs))
         }
-        if provider == .bodian {
+        if itemProvider == .bodian {
             let (metadata, artist, description, songs) = try await BodianMusicAPI.shared.albumDetail(item.id)
-            try MusicProviderContext.shared.check(ticket)
             if let metadata { catalog.albums[id] = metadata }
             var object: [String: Any] = ["id": id, "name": metadata?.name ?? item.name, "size": songs.count,
                 "picUrl": (metadata?.coverURL ?? item.coverURL)?.absoluteString ?? "", "description": description,
@@ -1122,14 +1130,12 @@ extension PlatformMusicAPI {
             let detail = try Self.decode(AlbumDetail.self, object)
             return .init(album: detail, songs: try tracks(songs))
         }
-        if provider == .qq {
+        if itemProvider == .qq {
             let songs = try await QQMusicAPI.shared.albumSongs(mid: item.id)
-            try MusicProviderContext.shared.check(ticket)
             let detail = try Self.decode(AlbumDetail.self, ["id": id, "name": item.name, "picUrl": item.coverURL?.absoluteString ?? "", "size": songs.count])
             return .init(album: detail, songs: try tracks(songs))
         }
         let songs = try await KugouMusicAPI.shared.albumSongs(album: item)
-        try MusicProviderContext.shared.check(ticket)
         let detail = try Self.decode(AlbumDetail.self, ["id": id, "name": item.name, "picUrl": item.coverURL?.absoluteString ?? "", "size": songs.count,
             "artist": ["id": Self.identifier(provider: .kugou, kind: "artist", value: item.artistName), "name": item.artistName]])
         return .init(album: detail, songs: try tracks(songs))
