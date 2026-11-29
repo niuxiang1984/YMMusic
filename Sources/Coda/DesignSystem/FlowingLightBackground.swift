@@ -20,12 +20,7 @@ struct FlowingLightBackground: View {
                             .frame(width: geo.size.width * glow.diameter,
                                    height: geo.size.width * glow.diameter)
                             .blur(radius: 55)
-                            .position(
-                                x: geo.size.width * (glow.x + glow.swing * (0.7 * sin(t * glow.speed + glow.phase)
-                                    + 0.3 * sin(t * glow.speed2 + glow.phase2))),
-                                y: geo.size.height * (glow.y + glow.swing * 0.8 * (0.7 * cos(t * glow.speed * 0.83 + glow.phase)
-                                    + 0.3 * cos(t * glow.speed2 * 1.13 + glow.phase2)))
-                            )
+                            .position(positions(t: t, size: geo.size)[glow.index])
                     }
                 }
             }
@@ -40,10 +35,8 @@ struct FlowingLightBackground: View {
     }
 
     private struct Glow {
-        let x: Double
-        let y: Double
+        let index: Int
         let diameter: Double
-        let swing: Double
         let speed: Double
         let phase: Double
         let speed2: Double
@@ -52,19 +45,51 @@ struct FlowingLightBackground: View {
         let color: Color
     }
 
+    /// Full-screen irregular wander for both mists; when their paths would
+    /// bring them together, they are pushed apart so they never overlap.
+    private func positions(t: Double, size: CGSize) -> [CGPoint] {
+        var points = glows.map { glow in
+            CGPoint(
+                x: size.width * (0.5 + 0.40 * (0.7 * sin(t * glow.speed + glow.phase)
+                    + 0.3 * sin(t * glow.speed2 + glow.phase2))),
+                y: size.height * (0.5 + 0.40 * (0.7 * cos(t * glow.speed * 0.83 + glow.phase)
+                    + 0.3 * cos(t * glow.speed2 * 1.13 + glow.phase2)))
+            )
+        }
+        guard points.count == 2 else { return points }
+        let minDistance = size.width * glows[0].diameter
+        let dx = points[1].x - points[0].x
+        let dy = points[1].y - points[0].y
+        let distance = hypot(dx, dy)
+        if distance < minDistance {
+            let ux = distance > 0.001 ? dx / distance : 1
+            let uy = distance > 0.001 ? dy / distance : 0
+            let push = (minDistance - distance) / 2
+            points[0].x -= ux * push
+            points[0].y -= uy * push
+            points[1].x += ux * push
+            points[1].y += uy * push
+            for index in points.indices {
+                points[index].x = min(max(points[index].x, 0), size.width)
+                points[index].y = min(max(points[index].y, 0), size.height)
+            }
+        }
+        return points
+    }
+
     private var glows: [Glow] {
-        // Two faint mists — pink (top-left) and pale green (bottom-right) —
-        // wandering irregularly inside their own corners so they never
-        // overlap. Dark mode is fainter still than light mode.
+        // Two faint mists — pink and pale green — wandering irregularly
+        // across the whole screen without overlapping. Dark mode is
+        // fainter still than light mode.
         if colorScheme == .dark {
             return [
-                Glow(x: 0.22, y: 0.18, diameter: 0.62, swing: 0.055, speed: 0.31, phase: 0.0, speed2: 0.53, phase2: 1.9, opacity: 0.11, color: Color(red: 1.00, green: 0.82, blue: 0.87)),
-                Glow(x: 0.78, y: 0.78, diameter: 0.62, swing: 0.055, speed: 0.27, phase: 2.4, speed2: 0.47, phase2: 4.1, opacity: 0.10, color: Color(red: 0.75, green: 0.96, blue: 0.85)),
+                Glow(index: 0, diameter: 0.62, speed: 0.31, phase: 0.0, speed2: 0.53, phase2: 1.9, opacity: 0.11, color: Color(red: 1.00, green: 0.82, blue: 0.87)),
+                Glow(index: 1, diameter: 0.62, speed: 0.27, phase: 2.4, speed2: 0.47, phase2: 4.1, opacity: 0.10, color: Color(red: 0.75, green: 0.96, blue: 0.85)),
             ]
         }
         return [
-            Glow(x: 0.22, y: 0.18, diameter: 0.62, swing: 0.055, speed: 0.31, phase: 0.0, speed2: 0.53, phase2: 1.9, opacity: 0.18, color: Color(red: 1.00, green: 0.80, blue: 0.85)),
-            Glow(x: 0.78, y: 0.78, diameter: 0.62, swing: 0.055, speed: 0.27, phase: 2.4, speed2: 0.47, phase2: 4.1, opacity: 0.16, color: Color(red: 0.72, green: 0.95, blue: 0.84)),
+            Glow(index: 0, diameter: 0.62, speed: 0.31, phase: 0.0, speed2: 0.53, phase2: 1.9, opacity: 0.18, color: Color(red: 1.00, green: 0.80, blue: 0.85)),
+            Glow(index: 1, diameter: 0.62, speed: 0.27, phase: 2.4, speed2: 0.47, phase2: 4.1, opacity: 0.16, color: Color(red: 0.72, green: 0.95, blue: 0.84)),
         ]
     }
 }
