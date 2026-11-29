@@ -29,9 +29,9 @@ extension View {
 private struct PageFormRows: ViewModifier {
     func body(content: Content) -> some View {
         #if os(iOS)
-        // Settings cards sit over the flowing-light backdrop: 80% opacity
-        // in both themes so the backdrop shows through.
-        content.listRowBackground(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.8))
+        // Settings cards sit over the flowing-light backdrop: 80%
+        // transparent in both themes so the backdrop shows through.
+        content.listRowBackground(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.2))
         #else
         content
         #endif
