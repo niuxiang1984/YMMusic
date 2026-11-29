@@ -760,9 +760,8 @@ struct NowPlayingView: View {
     private func portraitUtilityBar(allowsArtwork: Bool) -> some View {
         HStack(spacing: 0) {
             if allowsArtwork {
-                portraitPanelButtons(allowsArtwork: allowsArtwork)
-                Spacer(minLength: 12)
-                portraitTrackActionButtons
+                portraitPanelButtons(allowsArtwork: allowsArtwork, distributed: true)
+                portraitTrackActionButtons(distributed: true)
             } else {
                 CurrentPlaybackDeviceButton()
                     .layoutPriority(-1)
@@ -772,8 +771,8 @@ struct NowPlayingView: View {
         }
     }
 
-    private func portraitPanelButtons(allowsArtwork: Bool) -> some View {
-        HStack(spacing: Theme.Spacing.small) {
+    private func portraitPanelButtons(allowsArtwork: Bool, distributed: Bool = false) -> some View {
+        HStack(spacing: distributed ? 0 : Theme.Spacing.small) {
             iPadPanelButton("text.bubble", label: "歌曲评论", selected: iPadPanel == .comments && playlistTrack == nil) {
                 if let track = player.currentTrack, iPadComments?.trackID != track.id {
                     iPadComments = SongCommentsStore(trackID: track.id)
@@ -782,10 +781,12 @@ struct NowPlayingView: View {
                 playlistTrack = nil
             }
             .disabled(player.currentTrack == nil)
+            .frame(maxWidth: distributed ? .infinity : nil)
             iPadPanelButton("list.bullet", label: "待播清单", selected: iPadPanel == .queue && playlistTrack == nil) {
                 iPadPanel = iPadPanel == .queue && playlistTrack == nil ? .lyrics : .queue
                 playlistTrack = nil
             }
+            .frame(maxWidth: distributed ? .infinity : nil)
             iPadPanelButton("quote.bubble", label: "歌词",
                             selected: iPadPanel == .lyrics && playlistTrack == nil
                                 && (!allowsArtwork || showsSingleColumnLyrics)) {
@@ -807,14 +808,15 @@ struct NowPlayingView: View {
                 && (!allowsArtwork || showsSingleColumnLyrics) ? "已显示" : "已收起")
             .accessibilityHint(allowsArtwork ? "切换歌词与大封面" : "显示歌词")
             .accessibilityIdentifier("portraitLyricsToggle")
+            .frame(maxWidth: distributed ? .infinity : nil)
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .fixedSize(horizontal: !distributed, vertical: false)
     }
 
     @ViewBuilder
-    private var portraitTrackActionButtons: some View {
+    private func portraitTrackActionButtons(distributed: Bool = false) -> some View {
         if let track = player.currentTrack {
-            HStack(spacing: Theme.Spacing.small) {
+            HStack(spacing: distributed ? 0 : Theme.Spacing.small) {
                 Button { togglePlaylistPanel() } label: {
                     Image("PlaylistAdd")
                         .renderingMode(.template)
@@ -834,11 +836,14 @@ struct NowPlayingView: View {
                 .accessibilityAddTraits(playlistTrack == nil ? [] : [.isSelected])
                 .accessibilityLabel("添加到歌单")
                 .accessibilityIdentifier("portraitAddToPlaylistButton")
+                .frame(maxWidth: distributed ? .infinity : nil)
                 PlayerFavoriteButton(trackID: track.id, size: 22, side: 44, tint: .white)
                     .accessibilityIdentifier("portraitFavoriteButton")
+                    .frame(maxWidth: distributed ? .infinity : nil)
                 NowPlayingTrackMoreMenu(track: track, onOpenDestination: openTrackDestination)
+                    .frame(maxWidth: distributed ? .infinity : nil)
             }
-            .fixedSize(horizontal: true, vertical: false)
+            .fixedSize(horizontal: !distributed, vertical: false)
         }
     }
 

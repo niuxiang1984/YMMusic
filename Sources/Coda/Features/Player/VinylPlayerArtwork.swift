@@ -25,7 +25,7 @@ struct VinylArtworkView: View {
                         .fill(Color.black.opacity(0.45))
                         .frame(width: size * 0.94, height: size * 0.94)
                         .blur(radius: size * 0.05)
-                        .offset(y: size * 0.045)
+                        .offset(y: size * 0.025)
                     Image("VinylDisc")
                         .resizable()
                         .scaledToFit()
@@ -82,6 +82,16 @@ struct VinylArtworkView: View {
         }
         .frame(width: diameter, height: diameter)
         .clipShape(Circle())
+        .overlay {
+            Circle()
+                .stroke(Color.white.opacity(0.85), lineWidth: max(1.5, size * 0.004))
+                .padding(max(1, size * 0.003))
+        }
+        .overlay {
+            Circle()
+                .stroke(Color.white.opacity(0.28), lineWidth: 1)
+                .scaleEffect(1.018)
+        }
     }
 
     private func tonearm(size: CGFloat) -> some View {
