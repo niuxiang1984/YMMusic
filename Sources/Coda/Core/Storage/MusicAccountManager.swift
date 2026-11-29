@@ -400,7 +400,11 @@ final class MusicAccountManager: ObservableObject {
     }
 
     private func activate(_ provider: MusicProvider) async {
+        // iOS: switching platforms only changes browsing; the current song
+        // and queue keep playing. Signing out still resets playback.
+        #if !os(iOS)
         PlayerService.shared.resetForMusicAccountChange()
+        #endif
         MusicProviderContext.shared.activate(provider)
         await AccountStore.shared.changeProvider(provider)
     }

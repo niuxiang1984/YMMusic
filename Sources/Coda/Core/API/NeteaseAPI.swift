@@ -767,11 +767,15 @@ enum NeteaseAPI {
 
     /// The playback endpoint can already return the best available resource for
     /// a higher request. Probe intermediate tiers only if they can improve it.
+    /// - Parameter forPlayback: resolves a NetEase track for the player even
+    ///   while another platform is being browsed, so provider switches do
+    ///   not cancel or reroute playback resolution.
     static func preferredSongURL(id: Int, quality: AudioQuality, alwaysHighest: Bool,
-                                 using client: NeteaseClient = .shared) async throws -> SongURLData? {
+                                 using client: NeteaseClient = .shared,
+                                 forPlayback: Bool = false) async throws -> SongURLData? {
         let context = MusicProviderContext.shared
         let ticket = context.ticket
-        if context.current != .netease { return try await PlatformMusicAPI.shared.songURLs(ids: [id], level: quality.rawValue).first }
+        if !forPlayback, context.current != .netease { return try await PlatformMusicAPI.shared.songURLs(ids: [id], level: quality.rawValue).first }
         guard id > 0 else { throw MusicProviderError.missingTrack }
         let authentication = client.authenticationFingerprint
         let ranks = AudioQuality.allCases
@@ -782,14 +786,18 @@ enum NeteaseAPI {
         var bestRank = -1
         var lastError: Error?
         for candidate in candidates {
-            try context.check(ticket)
-            guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+            if !forPlayback {
+                try context.check(ticket)
+                guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+            }
             let candidateRank = ranks.firstIndex(of: candidate) ?? 0
             if best?.freeTrialInfo == nil, bestRank >= candidateRank { break }
             do {
-                let results = try await songURL(ids: [id], level: candidate.rawValue, using: client)
-                try context.check(ticket)
-                guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+                let results = try await songURL(ids: [id], level: candidate.rawValue, using: client, forPlayback: forPlayback)
+                if !forPlayback {
+                    try context.check(ticket)
+                    guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+                }
                 let result = results.first { $0.id == id }
                 let actual = result?.resolvedAudioQuality
                 playbackLog.debug("id=\(id, privacy: .public) requested=\(candidate.rawValue, privacy: .public) returned=\(actual?.rawValue ?? "unknown", privacy: .public) code=\(result?.code ?? 0, privacy: .public) trial=\(result?.freeTrialInfo != nil, privacy: .public)")
@@ -809,8 +817,10 @@ enum NeteaseAPI {
             } catch is CancellationError { throw CancellationError() }
             catch { lastError = error }
         }
-        try context.check(ticket)
-        guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+        if !forPlayback {
+            try context.check(ticket)
+            guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+        }
         if let best { return best }
         if let lastError { throw lastError }
         return nil
@@ -820,20 +830,25 @@ enum NeteaseAPI {
         let data: [SongURLData]
     }
 
-    static func songURL(ids: [Int], level: String, using client: NeteaseClient = .shared) async throws -> [SongURLData] {
+    static func songURL(ids: [Int], level: String, using client: NeteaseClient = .shared,
+                        forPlayback: Bool = false) async throws -> [SongURLData] {
         let context = MusicProviderContext.shared
         let ticket = context.ticket
-        if context.current != .netease { return try await PlatformMusicAPI.shared.songURLs(ids: ids, level: level) }
+        if !forPlayback, context.current != .netease { return try await PlatformMusicAPI.shared.songURLs(ids: ids, level: level) }
         let idString = "[" + ids.map(String.init).joined(separator: ",") + "]"
         var payload: [String: Any] = ["ids": idString, "level": level, "encodeType": "flac"]
         if level == "sky" { payload["immerseType"] = "c51" }
         let authentication = client.authenticationFingerprint
         func request(overrides: [String: String]) async throws -> [SongURLData] {
-            try context.check(ticket)
-            guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+            if !forPlayback {
+                try context.check(ticket)
+                guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+            }
             let data = try await client.eapi("/song/enhance/player/url/v1", payload, cookieOverrides: overrides)
-            try context.check(ticket)
-            guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+            if !forPlayback {
+                try context.check(ticket)
+                guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+            }
             let streams = try client.decoded(SongURLResponse.self, from: data).data
             var checked: [SongURLData] = []
             for stream in streams {
@@ -856,8 +871,10 @@ enum NeteaseAPI {
                     }
                 }
                 try Task.checkCancellation()
-                try context.check(ticket)
-                guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+                if !forPlayback {
+                    try context.check(ticket)
+                    guard client.authenticationFingerprint == authentication else { throw CancellationError() }
+                }
                 checked.append(result)
             }
             return checked

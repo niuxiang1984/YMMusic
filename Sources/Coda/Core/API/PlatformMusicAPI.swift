@@ -864,56 +864,67 @@ final class PlatformMusicAPI {
     func songURLs(ids: [Int], level: String) async throws -> [SongURLData] {
         let ticket = MusicProviderContext.shared.ticket
         var result: [SongURLData] = []
-        let quality = ProviderAudioQuality(rawValue: level) ?? .hires
         for id in ids {
             let item = try song(id)
+            result.append(try await resolveSongURL(item: item, id: id, level: level))
+            try MusicProviderContext.shared.check(ticket)
+        }
+        return result
+    }
+
+    /// Resolves a queued track through its own platform, even while another
+    /// platform is being browsed, so switching platforms does not interrupt
+    /// playback or the queue.
+    func playbackSongURL(trackID: Int, song: ProviderSong, level: String) async throws -> SongURLData {
+        let item = catalog.songs[trackID] ?? song
+        return try await resolveSongURL(item: item, id: trackID, level: level)
+    }
+
+    private func resolveSongURL(item: ProviderSong, id: Int, level: String) async throws -> SongURLData {
+        let quality = ProviderAudioQuality(rawValue: level) ?? .hires
+        switch source(item.source) {
+        case .qishui:
+            guard let trackID = item.qishui?.trackID else { throw MusicProviderError.missingTrack }
+            let resource = try await QishuiMusicAPI.shared.playback(trackID: trackID, quality: AudioQuality(rawValue: level))
+            return try Self.decode(SongURLData.self, [
+                "id": id, "url": resource.url, "time": resource.durationMS, "code": 200,
+                "br": resource.bitrate ?? 0, "size": resource.size, "type": resource.format, "level": resource.level.rawValue
+            ])
+        case .bodian:
+            guard let reference = item.bodian else { throw MusicProviderError.missingTrack }
+            // A preview, a regional block or missing rights all leave the
+            // URL empty, which lets playback look for the song elsewhere.
+            let resource: BodianMusicAPI.PlaybackResource?
+            do { resource = try await BodianMusicAPI.shared.playback(reference, quality: AudioQuality(rawValue: level)) }
+            catch let error as BodianError where error != .authRequired { resource = nil }
+            var object: [String: Any] = ["id": id, "time": resource?.durationMS ?? Int(item.duration * 1000),
+                                         "code": resource == nil ? 404 : 200, "br": resource?.bitrate ?? 0]
+            object["url"] = resource?.url
+            object["type"] = resource?.format
+            object["level"] = resource?.quality.rawValue
+            return try Self.decode(SongURLData.self, object)
+        case .qq:
+            guard let mid = item.qqMid else { throw MusicProviderError.missingTrack }
+            let resolved = try await QQMusicAPI.shared.songURLResult(songmid: mid, mediaMid: item.qqMediaMid, quality: quality)
+            var object: [String: Any] = ["id": id, "time": Int(item.duration * 1000), "code": resolved?.url == nil ? 404 : 200]
+            object["url"] = resolved?.url
+            object["level"] = resolved?.quality?.rawValue
+            return try Self.decode(SongURLData.self, object)
+        default:
             let url: String?
             var actualLevel: String?
-            if provider == .qishui {
-                guard let trackID = item.qishui?.trackID else { throw MusicProviderError.missingTrack }
-                let resource = try await QishuiMusicAPI.shared.playback(trackID: trackID, quality: AudioQuality(rawValue: level))
-                try MusicProviderContext.shared.check(ticket)
-                result.append(try Self.decode(SongURLData.self, [
-                    "id": id, "url": resource.url, "time": resource.durationMS, "code": 200,
-                    "br": resource.bitrate ?? 0, "size": resource.size, "type": resource.format, "level": resource.level.rawValue
-                ]))
-                continue
-            } else if provider == .bodian {
-                guard let reference = item.bodian else { throw MusicProviderError.missingTrack }
-                // A preview, a regional block or missing rights all leave the
-                // URL empty, which lets playback look for the song elsewhere.
-                let resource: BodianMusicAPI.PlaybackResource?
-                do { resource = try await BodianMusicAPI.shared.playback(reference, quality: AudioQuality(rawValue: level)) }
-                catch let error as BodianError where error != .authRequired { resource = nil }
-                try MusicProviderContext.shared.check(ticket)
-                var object: [String: Any] = ["id": id, "time": resource?.durationMS ?? Int(item.duration * 1000),
-                                             "code": resource == nil ? 404 : 200, "br": resource?.bitrate ?? 0]
-                object["url"] = resource?.url
-                object["type"] = resource?.format
-                object["level"] = resource?.quality.rawValue
-                result.append(try Self.decode(SongURLData.self, object))
-                continue
-            } else if provider == .qq {
-                guard let mid = item.qqMid else { throw MusicProviderError.missingTrack }
-                let resolved = try await QQMusicAPI.shared.songURLResult(songmid: mid, mediaMid: item.qqMediaMid, quality: quality)
+            if item.kugouCloud != nil {
+                url = try await KugouMusicAPI.shared.userCloudURL(song: item)
+            } else {
+                let resolved = try await KugouMusicAPI.shared.songURLResult(song: item, quality: quality)
                 url = resolved?.url
                 actualLevel = resolved?.quality?.rawValue
-            } else {
-                if item.kugouCloud != nil {
-                    url = try await KugouMusicAPI.shared.userCloudURL(song: item)
-                } else {
-                    let resolved = try await KugouMusicAPI.shared.songURLResult(song: item, quality: quality)
-                    url = resolved?.url
-                    actualLevel = resolved?.quality?.rawValue
-                }
             }
-            try MusicProviderContext.shared.check(ticket)
             var object: [String: Any] = ["id": id, "time": Int(item.duration * 1000), "code": url == nil ? 404 : 200]
             object["url"] = url
             object["level"] = actualLevel
-            result.append(try Self.decode(SongURLData.self, object))
+            return try Self.decode(SongURLData.self, object)
         }
-        return result
     }
     func recentSongs(limit: Int = 500) async throws -> [RecentSongPlayRecord] {
         let ticket = MusicProviderContext.shared.ticket

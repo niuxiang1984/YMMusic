@@ -659,13 +659,9 @@ final class PlayerService: ObservableObject {
                 served = resolved.quality?.rawValue
                 external = resolved
             } else {
-                let result: SongURLData?
-                if alwaysHighest {
-                    result = try await NeteaseAPI.preferredSongURL(id: track.id,
-                        quality: settings.preferredPlaybackQuality, alwaysHighest: true)
-                } else {
-                    result = try await NeteaseAPI.songURL(ids: [track.id], level: settings.audioQuality.rawValue).first
-                }
+                let result = try await resolvePlaybackURL(for: track,
+                    quality: alwaysHighest ? settings.preferredPlaybackQuality : settings.audioQuality,
+                    alwaysHighest: alwaysHighest)
                 guard !Task.isCancelled, generation == resolveGeneration,
                       currentTrack?.id == track.id, scope == offlineAccountScope else { return }
                 guard let data = result, let address = data.url,
@@ -1102,10 +1098,6 @@ final class PlayerService: ObservableObject {
 
     private func startPlaying(_ track: Track,
                               localLease: OfflinePlaybackLease? = nil, resumeAt: TimeInterval = 0) {
-        guard (track.platformSong?.source.rawValue ?? "netease") == MusicProviderContext.shared.current.rawValue else {
-            ToastCenter.shared.show("请先切换到歌曲所属的音乐平台")
-            return
-        }
         fmLoadID = nil
         cancelQishuiFeedLoad()
         qishuiFeedDrained = false
@@ -1168,6 +1160,17 @@ final class PlayerService: ObservableObject {
     /// - Parameter skipsLocalCopies: set when the downloaded or cached copy
     ///   just failed to play, so the reload fetches the song again instead
     ///   of the same file.
+    /// Resolves through the track's own platform, so a queue keeps playing
+    /// after the browsed platform changes.
+    private func resolvePlaybackURL(for track: Track, quality: AudioQuality,
+                                    alwaysHighest: Bool) async throws -> SongURLData? {
+        if let song = track.platformSong {
+            return try await PlatformMusicAPI.shared.playbackSongURL(trackID: track.id, song: song, level: quality.rawValue)
+        }
+        return try await NeteaseAPI.preferredSongURL(id: track.id, quality: quality,
+                                                     alwaysHighest: alwaysHighest, forPlayback: true)
+    }
+
     private func resolveAndLoad(_ track: Track, generation: Int,
                                 localLease: OfflinePlaybackLease? = nil,
                                 skipsLocalCopies: Bool = false,
@@ -1177,7 +1180,7 @@ final class PlayerService: ObservableObject {
         // lower-tier prefetch must never silently override "always highest".
         var highestSource: SongURLData?
         if settings.alwaysHighestAudioQuality, networkState.connected, track.platformSong?.source != .qishui {
-            highestSource = try? await NeteaseAPI.preferredSongURL(id: track.id,
+            highestSource = try? await resolvePlaybackURL(for: track,
                 quality: settings.preferredPlaybackQuality, alwaysHighest: true)
             guard generation == resolveGeneration else { return }
         }
@@ -1196,7 +1199,7 @@ final class PlayerService: ObservableObject {
                 if let cached = try await AudioCache.shared.entry(
                     for: track.id,
                     requestedQuality: quality,
-                    requiresServedQuality: MusicProviderContext.shared.current == .netease && !usesOfflineQueue
+                    requiresServedQuality: track.platformSong == nil && !usesOfflineQueue
                 ) {
                     guard generation == resolveGeneration else { return }
                     let lease = await AudioCache.shared.retain(cached)
@@ -1238,7 +1241,7 @@ final class PlayerService: ObservableObject {
             if let highestSource {
                 data = highestSource
             } else {
-                data = try await NeteaseAPI.preferredSongURL(id: track.id,
+                data = try await resolvePlaybackURL(for: track,
                     quality: SettingsManager.shared.preferredPlaybackQuality,
                     alwaysHighest: SettingsManager.shared.alwaysHighestAudioQuality)
             }
@@ -2162,7 +2165,6 @@ final class PlayerService: ObservableObject {
         if let session = state.session {
             do {
                 try session.validate()
-                guard (session.currentTrack.platformSong?.source.rawValue ?? "netease") == MusicProviderContext.shared.current.rawValue else { recentContexts = []; return }
                 session.queue.forEach { PlatformMusicAPI.shared.restore($0) }
                 applyPlaybackSession(session)
                 audioQualityBadgeState = state.audioQualityBadge
