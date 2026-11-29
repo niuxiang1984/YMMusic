@@ -8,6 +8,9 @@ final class MusicAccountsPresentation: ObservableObject {
     @Published var addingProvider: MusicProvider?
     @Published var errorMessage: String?
     @Published var pendingRemoval: MusicAccount?
+    @Published var showsLoginStatus = false
+    /// Login tapped inside the login-status sheet; presented after it dismisses.
+    @Published var pendingLoginProvider: MusicProvider?
 }
 
 struct MusicAccountsSection: View {
@@ -16,19 +19,11 @@ struct MusicAccountsSection: View {
 
     var body: some View {
         Section("账号管理") {
-            // Shared scrolling keeps iPadOS 16 finger taps on the cards and
-            // their remove buttons near the row's top and bottom edges.
-            ScenePreservingScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(manager.accounts) { item in accountCard(item) }
-                    ForEach(guestProviders) { provider in guestCard(provider) }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-            }
-            .listRowInsets(EdgeInsets())
-            .accessibilityIdentifier("musicAccountCards")
-            .disabled(manager.isSwitching)
+            #if !os(iOS)
+            MusicAccountCardsView(presentation: presentation) { presentation.addingProvider = $0 }
+                .listRowInsets(EdgeInsets())
+                .accessibilityIdentifier("musicAccountCards")
+            #endif
             Menu {
                 ForEach(MusicProvider.allCases) { provider in
                     Button(provider.name) {
@@ -41,6 +36,13 @@ struct MusicAccountsSection: View {
             }
             .modifier(AccountActionStyle(isMenu: true))
             .disabled(manager.isSwitching)
+            #if os(iOS)
+            Button { presentation.showsLoginStatus = true } label: {
+                actionLabel("登录状态", systemImage: "person.crop.circle.badge.checkmark")
+            }
+            .modifier(AccountActionStyle())
+            .disabled(manager.isSwitching)
+            #endif
             Button {
                 do {
                     Platform.copyToPasteboard(string: try manager.exportLoginData())
@@ -68,6 +70,48 @@ struct MusicAccountsSection: View {
             await manager.refreshMemberships()
         }
     }
+    /// The label spans the row so the whole row, not just its text, is tappable.
+    private func actionLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+    }
+
+}
+
+/// The account cards: inline in the settings section on macOS, in the
+/// login-status sheet on iOS.
+struct MusicAccountCardsView: View {
+    @ObservedObject private var manager = MusicAccountManager.shared
+    @ObservedObject var presentation: MusicAccountsPresentation
+    var grid = false
+    var onLogin: (MusicProvider) -> Void
+
+    var body: some View {
+        Group {
+            if grid {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) { cardList }
+                        .padding(16)
+                }
+            } else {
+                // Shared scrolling keeps iPadOS 16 finger taps on the cards and
+                // their remove buttons near the row's top and bottom edges.
+                ScenePreservingScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 12) { cardList }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                }
+            }
+        }
+        .disabled(manager.isSwitching)
+    }
+
+    @ViewBuilder private var cardList: some View {
+        ForEach(manager.accounts) { item in accountCard(item) }
+        ForEach(guestProviders) { provider in guestCard(provider) }
+    }
+
     private func accountCard(_ item: MusicAccount) -> some View {
         let isCurrent = manager.currentID == item.id
         return VStack(spacing: 8) {
@@ -155,7 +199,7 @@ struct MusicAccountsSection: View {
             .padding(.top, 4)
             Text(isCurrent ? "游客" : "未登录").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
             Text(provider.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            Button("登录") { presentation.addingProvider = provider }
+            Button("登录") { onLogin(provider) }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.accent)
                 .buttonStyle(.borderless)
@@ -179,19 +223,12 @@ struct MusicAccountsSection: View {
                     Task { await perform { try await manager.browseAsGuest(provider) } }
                 }
             }
-            Button("登录\(provider.name)", systemImage: "person.badge.plus") { presentation.addingProvider = provider }
+            Button("登录\(provider.name)", systemImage: "person.badge.plus") { onLogin(provider) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(isCurrent ? [.isSelected] : [.isButton])
         .accessibilityLabel("\(provider.name)，未登录")
         .accessibilityHint(isCurrent ? "正在以游客身份浏览" : "轻点以游客身份浏览")
-    }
-
-    /// The label spans the row so the whole row, not just its text, is tappable.
-    private func actionLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
-        Label(title, systemImage: systemImage)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
     }
 
     private func perform(_ action: () async throws -> Void) async {
@@ -299,7 +336,7 @@ struct MusicAccountsPresenter: ViewModifier {
     @ObservedObject private var manager = MusicAccountManager.shared
 
     func body(content: Content) -> some View {
-        content
+        let presented = content
             .sheet(item: $presentation.addingProvider) { LoginSheet(addingProvider: $0) }
             .alert("账号操作失败", isPresented: Binding(get: { presentation.errorMessage != nil }, set: { if !$0 { presentation.errorMessage = nil } })) {
                 Button("好", role: .cancel) { presentation.errorMessage = nil }
@@ -315,8 +352,58 @@ struct MusicAccountsPresenter: ViewModifier {
                 }
                 Button("取消", role: .cancel) { presentation.pendingRemoval = nil }
             } message: { Text("移除本机保存的登录凭证，之后可以重新登录。") }
+        #if os(iOS)
+        return presented.sheet(isPresented: $presentation.showsLoginStatus, onDismiss: {
+            if let provider = presentation.pendingLoginProvider {
+                presentation.pendingLoginProvider = nil
+                presentation.addingProvider = provider
+            }
+        }) { LoginStatusSheet(presentation: presentation) }
+        #else
+        return presented
+        #endif
     }
 }
+
+#if os(iOS)
+/// The account cards behind the 登录状态 row, as a popup sheet.
+struct LoginStatusSheet: View {
+    @ObservedObject var presentation: MusicAccountsPresentation
+    @ObservedObject private var manager = MusicAccountManager.shared
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            MusicAccountCardsView(presentation: presentation, grid: true) { provider in
+                presentation.pendingLoginProvider = provider
+                dismiss()
+            }
+            .navigationTitle("登录状态")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .alert("账号操作失败", isPresented: Binding(get: { presentation.errorMessage != nil }, set: { if !$0 { presentation.errorMessage = nil } })) {
+            Button("好", role: .cancel) { presentation.errorMessage = nil }
+        } message: { Text(presentation.errorMessage ?? "") }
+        .confirmationDialog("移除此账号？", isPresented: Binding(get: { presentation.pendingRemoval != nil }, set: { if !$0 { presentation.pendingRemoval = nil } }), titleVisibility: .visible) {
+            if let item = presentation.pendingRemoval {
+                Button("移除账号", role: .destructive) {
+                    Task {
+                        do { try await manager.remove(item) } catch { presentation.errorMessage = error.localizedDescription }
+                        presentation.pendingRemoval = nil
+                    }
+                }
+            }
+            Button("取消", role: .cancel) { presentation.pendingRemoval = nil }
+        } message: { Text("移除本机保存的登录凭证，之后可以重新登录。") }
+    }
+}
+#endif
 
 struct LoginSheet: View {
     /// Set when adding an account from account management: scan for this platform without switching to it.
