@@ -357,11 +357,13 @@ enum NeteaseAPI {
             return (response.playlist.name, response.playlist.coverImgUrl, response.playlist.tracks)
         case .qq:
             let songs = try await QQMusicAPI.shared.playlistSongs(listID: id)
-            let tracks = try songs.map { try PlatformMusicAPI.shared.register($0) }
+            var tracks: [Track] = []
+            for song in songs { tracks.append(try await PlatformMusicAPI.shared.register(song)) }
             return ("QQ音乐歌单", tracks.first?.album.picUrl, tracks)
         case .kugou:
             let songs = try await KugouMusicAPI.shared.playlistSongs(listID: id)
-            let tracks = try songs.map { try PlatformMusicAPI.shared.register($0) }
+            var tracks: [Track] = []
+            for song in songs { tracks.append(try await PlatformMusicAPI.shared.register(song)) }
             return ("酷狗音乐歌单", tracks.first?.album.picUrl, tracks)
         case .qishui, .bodian:
             throw MusicProviderError.missingTrack
