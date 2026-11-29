@@ -1,6 +1,41 @@
 import SwiftUI
 import Combine
 
+/// Track artwork that prefers the user's custom cover (iOS) over the
+/// platform cover, so favorites and playlists match the player.
+struct TrackCoverImage: View {
+    let track: Track
+    var pixelSize: Int = 160
+    #if os(iOS)
+    @AppStorage("customCoverVersion") private var customCoverVersion = 0
+    #endif
+
+    var body: some View {
+        #if os(iOS)
+        if let image = customCover {
+            Image(platformImage: image)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+        } else {
+            remoteCover
+        }
+        #else
+        remoteCover
+        #endif
+    }
+
+    #if os(iOS)
+    private var customCover: PlatformImage? {
+        _ = customCoverVersion
+        return NowPlayingManager.customCoverImage(trackID: track.id)
+    }
+    #endif
+
+    private var remoteCover: some View {
+        CachedAsyncImage(url: track.album.picUrl?.resizedImageURL(pixelSize), animated: false)
+    }
+}
+
 enum TrackRowStyle {
     /// Artwork + album column (playlists, search, daily).
     case full
@@ -277,14 +312,14 @@ struct TrackRow: View {
     @ViewBuilder
     private var artworkImage: some View {
         if isCompact {
-            CachedAsyncImage(url: track.album.picUrl?.resizedImageURL(160), animated: false)
+            TrackCoverImage(track: track, pixelSize: 160)
                 .frame(width: compactArtworkSize, height: compactArtworkSize)
                 #if os(iOS)
                 .compositingGroup()
                 #endif
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
         } else {
-            CachedAsyncImage(url: track.album.picUrl?.resizedImageURL(96), animated: false)
+            TrackCoverImage(track: track, pixelSize: 96)
                 .frame(width: style == .likedMusic ? 48 : 42, height: style == .likedMusic ? 48 : 42)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
         }

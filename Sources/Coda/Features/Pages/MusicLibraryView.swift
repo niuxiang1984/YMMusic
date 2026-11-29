@@ -185,7 +185,7 @@ private struct MusicLibraryContent: View {
                 player.play(tracks: favorites.tracks, source: .none, startAt: track)
             } label: {
                 HStack(spacing: Theme.Spacing.component) {
-                    CachedAsyncImage(url: track.album.picUrl?.resizedImageURL(256))
+                    TrackCoverImage(track: track, pixelSize: 256)
                         .frame(width: 56, height: 56)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
@@ -270,7 +270,7 @@ private struct LocalPlaylistDetailView: View {
                                 player.play(tracks: playlist.tracks, source: .none, startAt: track)
                             } label: {
                                 HStack(spacing: Theme.Spacing.component) {
-                                    CachedAsyncImage(url: track.album.picUrl?.resizedImageURL(256))
+                                    TrackCoverImage(track: track, pixelSize: 256)
                                         .frame(width: 52, height: 52)
                                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                     VStack(alignment: .leading, spacing: 3) {

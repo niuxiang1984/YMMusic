@@ -606,7 +606,8 @@ struct NowPlayingView: View {
                     onOpenDestination: openTrackDestination,
                     metadataOnly: true,
                     largeMetadata: true,
-                    usesPortraitHeaderSizing: true
+                    usesPortraitHeaderSizing: true,
+                    subtitleFontOverride: playerStyle == "vinyl" ? .system(size: 15) : nil
                 )
                 .frame(width: controlsWidth, alignment: .center)
                 .frame(minHeight: iPadMetadataHeight)
@@ -1035,7 +1036,8 @@ struct NowPlayingView: View {
                 onOpenDestination: openTrackDestination,
                 metadataOnly: true,
                 largeMetadata: true,
-                usesPortraitHeaderSizing: true
+                usesPortraitHeaderSizing: true,
+                subtitleFontOverride: .system(size: 15)
             )
             .frame(width: controlsWidth, alignment: .center)
             .frame(minHeight: iPadMetadataHeight)
@@ -1566,6 +1568,8 @@ private struct NowPlayingTrackInfoRow: View {
     var movesMoreToDeviceRow = false
     var showsMoreBesideFavorite = false
     var metadataWidth: CGFloat? = nil
+    /// Vinyl mode sets the artist line to the lyric preview's size.
+    var subtitleFontOverride: Font? = nil
     /// Split player: metadata text follows the cover scale (Dynamic Type included).
     var metadataScale: CGFloat? = nil
     var onAddToPlaylist: (() -> Void)? = nil
@@ -1576,6 +1580,7 @@ private struct NowPlayingTrackInfoRow: View {
     }
 
     private var subtitleFont: Font {
+        if let subtitleFontOverride { return subtitleFontOverride }
         if let metadataScale { return .system(size: 15 * metadataScale) }
         return usesPortraitHeaderSizing ? .title3 : Theme.Typography.secondary
     }
