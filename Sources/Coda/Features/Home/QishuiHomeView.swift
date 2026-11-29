@@ -17,7 +17,7 @@ struct QishuiHomeView: View {
 
     private var homeTitle: String {
         #if os(iOS)
-        homeGreetingTitle
+        ""
         #else
         String(localized: "推荐")
         #endif

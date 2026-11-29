@@ -228,16 +228,6 @@ struct HomeView: View {
     }
 }
 
-/// Time-of-day greeting used as the iOS home title, Beans-style.
-var homeGreetingTitle: String {
-    switch Calendar.current.component(.hour, from: Date()) {
-    case 5..<12: return String(localized: "早上好")
-    case 12..<18: return String(localized: "下午好")
-    case 18..<23: return String(localized: "晚上好")
-    default: return String(localized: "夜深了")
-    }
-}
-
 #if os(iOS)
 /// Beans-style platform switcher at the top-left of the iOS home: the current
 /// platform's logo sits in a liquid-glass circle, tapping it opens the platform
@@ -401,7 +391,7 @@ private struct StandardHomeView: View {
 
     private var homeTitle: String {
         #if os(iOS)
-        homeGreetingTitle
+        ""
         #else
         String(localized: "推荐")
         #endif

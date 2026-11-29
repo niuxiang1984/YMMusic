@@ -62,7 +62,7 @@ private struct AppRootNavigationTitle: ViewModifier {
         content
             #if os(iOS)
             .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(title.isEmpty ? .inline : .large)
             #else
             .navigationTitle(compactWindowLayout ? "" : title)
             .toolbar {
