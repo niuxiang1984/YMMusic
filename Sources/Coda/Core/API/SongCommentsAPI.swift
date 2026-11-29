@@ -4,11 +4,18 @@ extension NeteaseAPI {
     static func songComments(id: Int, sort: SongCommentSort, offset: Int = 0,
                              before: Double = 0, limit: Int = 20,
                              using client: NeteaseClient = .shared) async throws -> SongCommentsPage {
-        if MusicProviderContext.shared.current != .netease {
+        if id < 0 {
             return try await PlatformMusicAPI.shared.comments(id: id, sort: sort, offset: offset, limit: limit)
         }
-        try MusicProviderContext.shared.requireNetease()
         let resource = "R_SO_4_\(id)"
+        if !client.isLoggedIn {
+            let isolated = NeteaseClient(configuration: .ephemeral, persistsCookies: false)
+            let data = try await isolated.publicAPI("/v1/resource/comments/\(resource)", query: [
+                "limit": "\(limit)", "offset": "\(offset)",
+                "beforeTime": before > 0 ? "\(Int(before))" : "0"
+            ])
+            return try isolated.decoded(SongCommentsPage.self, from: data)
+        }
         let path = sort == .hot ? "/v1/resource/hotcomments/\(resource)" : "/v1/resource/comments/\(resource)"
         let data = try await client.weapi(path, ["rid": id, "offset": offset,
                                                 "limit": limit, "beforeTime": before])

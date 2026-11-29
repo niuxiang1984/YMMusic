@@ -255,6 +255,21 @@ final class NeteaseClient: @unchecked Sendable {
         return try await perform(request, authentication: authentication)
     }
 
+    /// Public web API GET for read-only data that does not need a login.
+    func publicAPI(_ path: String, query: [String: String] = [:]) async throws -> Data {
+        let authentication = authenticationState
+        var components = URLComponents(string: "https://music.163.com/api\(path)")!
+        if !query.isEmpty {
+            components.queryItems = query.keys.sorted().map { URLQueryItem(name: $0, value: query[$0]) }
+        }
+        var request = URLRequest(url: components.url!)
+        request.httpMethod = "GET"
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("https://music.163.com/", forHTTPHeaderField: "Referer")
+        request.setValue("os=pc; appver=3.1.17", forHTTPHeaderField: "Cookie")
+        return try await perform(request, authentication: authentication, absorbResponseCookies: false)
+    }
+
     /// Desktop EAPI profile; explicit overrides apply to both encrypted header and Cookie.
     func eapi(_ path: String, _ payload: [String: Any] = [:],
               cookieOverrides: [String: String] = [:], absorbResponseCookies: Bool = true) async throws -> Data {

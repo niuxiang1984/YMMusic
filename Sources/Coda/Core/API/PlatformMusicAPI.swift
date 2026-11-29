@@ -1139,14 +1139,18 @@ extension PlatformMusicAPI {
     func comments(id: Int, sort: SongCommentSort, offset: Int, limit: Int) async throws -> SongCommentsPage {
         let ticket = MusicProviderContext.shared.ticket
         let item = try song(id)
-        if provider == .qishui {
+        let itemProvider = source(item.source)
+        if itemProvider == .netease {
+            return try await NeteaseAPI.songComments(id: item.id, sort: sort, offset: offset, limit: limit)
+        }
+        if itemProvider == .qishui {
             guard let trackID = item.qishui?.trackID else { throw MusicProviderError.missingTrack }
             let page = try await QishuiMusicAPI.shared.comments(trackID: trackID, sort: sort, offset: offset, limit: limit)
             try MusicProviderContext.shared.check(ticket)
             return page
         }
         let comments: [ProviderSongComment], total: Int
-        if provider == .bodian {
+        if itemProvider == .bodian {
             guard let musicID = item.bodian?.musicID else { throw MusicProviderError.missingTrack }
             let page = try await BodianMusicAPI.shared.comments(musicID: musicID, sort: sort,
                                                                 page: offset / BodianMusicAPI.commentPageSize + 1)
@@ -1157,7 +1161,7 @@ extension PlatformMusicAPI {
             }
             return try Self.decode(SongCommentsPage.self, ["comments": mapped, "hotComments": mapped, "total": page.total, "more": page.more])
         }
-        if provider == .qq {
+        if itemProvider == .qq {
             let page = try await QQMusicAPI.shared.comments(songID: item.id, limit: limit, pagenum: offset / max(1, limit))
             comments = page.comments; total = page.total
         } else {
