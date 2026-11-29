@@ -5,6 +5,14 @@ import SwiftUI
 struct LibraryView: View {
     @Binding var showLogin: Bool
     var showsSettingsButton = true
+
+    private var showsDownloadsEntry: Bool {
+        #if os(iOS)
+        true
+        #else
+        account.provider.supports(.downloads)
+        #endif
+    }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openDestination) private var openDestination
     @EnvironmentObject private var account: AccountStore
@@ -465,7 +473,7 @@ struct LibraryView: View {
                 Label("播放排行", image: "ProfilePlayRanking")
             }
         }
-        if account.provider.supports(.downloads) {
+        if showsDownloadsEntry {
         Button { openPhoneShortcut(.downloaded, requiresLogin: false) } label: {
             if isPhone {
                 Label("我的下载", image: "ProfileDownloads")

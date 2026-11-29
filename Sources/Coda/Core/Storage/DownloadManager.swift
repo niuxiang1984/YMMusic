@@ -313,10 +313,19 @@ final class DownloadManager: ObservableObject {
 
     @discardableResult
     func enqueue(tracks: [Track], owner: String, name: String?, quality: String, allowsMetered: Bool) async -> Bool {
+        #if os(iOS)
+        let downloadableTracks = tracks.filter(\.supportsDownload)
+        guard !downloadableTracks.isEmpty else {
+            errorMessage = MusicProviderError.unsupported.localizedDescription
+            return false
+        }
+        #else
+        let downloadableTracks = tracks
         guard MusicProviderContext.shared.current.supportsDownloads else {
             errorMessage = MusicProviderError.unsupported.localizedDescription
             return false
         }
+        #endif
         let requestedScope = accountScope
         await start()
         guard isReady else { return false }
@@ -324,15 +333,15 @@ final class DownloadManager: ObservableObject {
             if accountScope == requestedScope { errorMessage = String(localized: "登录后即可下载歌曲") }
             return false
         }
-        guard !tracks.isEmpty else { return false }
+        guard !downloadableTracks.isEmpty else { return false }
         if let name {
             catalog.collections.removeAll { $0.id == owner && $0.accountScope == scope }
-            catalog.collections.append(.init(id: owner, accountScope: scope, name: name, tracks: tracks,
+            catalog.collections.append(.init(id: owner, accountScope: scope, name: name, tracks: downloadableTracks,
                                              savedAt: Date()))
         }
         var seen: Set<Int> = []
         var resumableIDs: Set<UUID> = []
-        for track in tracks where seen.insert(track.id).inserted {
+        for track in downloadableTracks where seen.insert(track.id).inserted {
             if let i = catalog.jobs.firstIndex(where: { $0.accountScope == scope && $0.track.id == track.id && $0.quality == quality }) {
                 catalog.jobs[i].owners.insert(owner)
                 let job = catalog.jobs[i]

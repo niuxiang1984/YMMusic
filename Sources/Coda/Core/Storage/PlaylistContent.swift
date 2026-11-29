@@ -40,7 +40,11 @@ final class PlaylistContent: ObservableObject {
     }
 
     var canDownloadAll: Bool {
+        #if os(iOS)
+        guard tracks.contains(where: \.supportsDownload), let detail, !isLoading, !isLoadingMore, !tracks.isEmpty else { return false }
+        #else
         guard MusicProviderContext.shared.current.supportsDownloads, let detail, !isLoading, !isLoadingMore, !tracks.isEmpty else { return false }
+        #endif
         return detail.trackIds.count == detail.trackCount && Set(tracks.map(\.id)) == Set(detail.trackIds.map(\.id))
     }
 

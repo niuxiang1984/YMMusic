@@ -26,7 +26,7 @@ struct TrackDownloadButton: View {
     private var isDownloaded: Bool { state.isDownloaded }
     private var canResume: Bool { status.map { $0.canResume && $0 != .waitingNetwork } ?? false }
     private var isActive: Bool { status?.isInProgress == true }
-    private var showsControl: Bool { account.provider.supportsDownloads && track.platformSong?.kugouCloud == nil && (isVisible || isFocused || status != nil || isSubmitting || isDownloaded) }
+    private var showsControl: Bool { track.supportsDownload && (isVisible || isFocused || status != nil || isSubmitting || isDownloaded) }
     private var title: String {
         if isActive || isSubmitting { return String(localized: "停止下载") }
         if canResume { return String(localized: "继续下载") }
@@ -79,7 +79,9 @@ struct TrackDownloadButton: View {
             confirmRemoval = true
             return
         }
+        #if !os(iOS)
         guard account.isLoggedIn else { openLogin(); return }
+        #endif
         let jobID = state.jobID
         if isActive, let jobID { submit { await downloads.cancel(jobID) }; return }
         MeteredDownloadCenter.shared.request(bulk: false, count: 1, network: downloads.network) { metered in

@@ -148,6 +148,18 @@ extension Notification.Name {
 extension Data {
     func md5Hex() -> String { Insecure.MD5.hash(data: self).map { String(format: "%02x", $0) }.joined() }
 }
+
+extension Track {
+    /// The platform this track belongs to, regardless of the current one.
+    var sourceProvider: MusicProvider {
+        platformSong.flatMap { MusicProvider(rawValue: $0.source.rawValue) } ?? .netease
+    }
+
+    /// Whether this track's own platform offers a verified download resource.
+    var supportsDownload: Bool {
+        sourceProvider.supportsDownloads && platformSong?.kugouCloud == nil
+    }
+}
 func providerLocalized(_ chinese: String, _ english: String) -> String {
     Locale.preferredLanguages.first?.hasPrefix("zh") == true ? chinese : english
 }

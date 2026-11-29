@@ -45,7 +45,11 @@ final class AccountStore: ObservableObject {
         }
     }
     var offlineScope: String? {
+        #if os(iOS)
+        guard hasAuthCookie else { return "guest" }
+        #else
         guard hasAuthCookie else { return provider == .netease ? "guest" : "\(provider.rawValue):guest" }
+        #endif
         guard profileBinding == currentAuthenticationFingerprint else { return nil }
         return profile.map { "\(provider.rawValue):\($0.userId)" }
     }

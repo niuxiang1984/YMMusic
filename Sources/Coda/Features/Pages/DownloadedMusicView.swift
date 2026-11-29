@@ -396,7 +396,7 @@ struct TrackDownloadActions: View {
     private var job: DownloadJob? { downloads.jobsByTrackID[track.id] }
 
     var body: some View {
-        if account.provider.supportsDownloads && track.platformSong?.kugouCloud == nil { downloadBody }
+        if track.supportsDownload { downloadBody }
     }
 
     @ViewBuilder private var downloadBody: some View {
@@ -431,7 +431,9 @@ struct TrackDownloadActions: View {
     }
 
     private func enqueue() {
+        #if !os(iOS)
         guard account.isLoggedIn else { openLogin(); return }
+        #endif
         MeteredDownloadCenter.shared.request(bulk: false, count: 1, network: downloads.network) { metered in
             Task { await downloads.enqueue(track: track, quality: settings.audioQuality.rawValue, allowsMetered: metered) }
         }
@@ -489,7 +491,7 @@ struct DownloadCollectionButton: View {
     }
 
     var body: some View {
-        if account.provider.supportsDownloads && !tracks.contains(where: { $0.platformSong?.kugouCloud != nil }) { downloadBody }
+        if tracks.contains(where: \.supportsDownload) { downloadBody }
     }
 
     @ViewBuilder private var downloadBody: some View {
@@ -570,7 +572,9 @@ struct DownloadCollectionButton: View {
     private func activate() {
         guard !isSubmitting, !isRemoving else { return }
         if !isActive && !canResume && isComplete { requestRemoval(); return }
+        #if !os(iOS)
         guard account.isLoggedIn else { openLogin(); return }
+        #endif
         if isActive {
             isSubmitting = true
             Task { [scope = downloads.accountScope] in

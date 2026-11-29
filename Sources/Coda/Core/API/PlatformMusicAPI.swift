@@ -1002,12 +1002,10 @@ final class PlatformMusicAPI {
     }
 
     func downloadResource(track: Track, level: String, accountScope: String) async throws -> OfflineAudioResource {
-        guard provider == .kugou, accountScope == AccountStore.shared.offlineScope else { throw MusicProviderError.unsupported }
-        let ticket = MusicProviderContext.shared.ticket
+        guard track.sourceProvider == .kugou, accountScope == AccountStore.shared.offlineScope else { throw MusicProviderError.unsupported }
         restore(track)
-        let item = try song(track.id)
+        guard let item = catalog.songs[track.id] else { throw MusicProviderError.missingTrack }
         let result = try await KugouMusicAPI.shared.downloadResource(song: item, track: track, level: level, accountScope: accountScope)
-        try MusicProviderContext.shared.check(ticket)
         guard accountScope == AccountStore.shared.offlineScope else { throw CancellationError() }
         return result
     }

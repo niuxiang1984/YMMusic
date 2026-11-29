@@ -920,14 +920,18 @@ enum NeteaseAPI {
     /// jar without reading or changing the listener's current login.
     static func songDownloadResource(track: Track, level: String, accountScope: String,
                                      client: NeteaseClient = .shared) async throws -> OfflineAudioResource {
-        if MusicProviderContext.shared.current == .kugou { return try await PlatformMusicAPI.shared.downloadResource(track: track, level: level, accountScope: accountScope) }
-        try MusicProviderContext.shared.requireNetease()
-        let data = try await songDownloadURL(id: track.id, level: level, client: client)
+        if track.sourceProvider == .kugou { return try await PlatformMusicAPI.shared.downloadResource(track: track, level: level, accountScope: accountScope) }
+        guard track.sourceProvider == .netease else { throw MusicProviderError.unsupported }
+        let effectiveClient = MusicProviderContext.shared.current == .netease
+            ? client
+            : NeteaseClient(configuration: .ephemeral, persistsCookies: false)
+        let data = try await songDownloadURL(id: track.id, level: level, client: effectiveClient, allowsCrossProvider: true)
         return try downloadResource(data: data, track: track, accountScope: accountScope)
     }
 
-    static func songDownloadURL(id: Int, level: String, client: NeteaseClient = .shared) async throws -> SongURLData {
-        try MusicProviderContext.shared.requireNetease()
+    static func songDownloadURL(id: Int, level: String, client: NeteaseClient = .shared,
+                                allowsCrossProvider: Bool = false) async throws -> SongURLData {
+        if !allowsCrossProvider { try MusicProviderContext.shared.requireNetease() }
         guard id > 0 else { throw MusicProviderError.missingTrack }
         struct Response: Decodable { let data: SongURLData? }
         let body = try await client.eapi("/song/enhance/download/url/v1",
