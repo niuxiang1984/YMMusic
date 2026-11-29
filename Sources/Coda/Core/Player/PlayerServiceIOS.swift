@@ -1194,6 +1194,12 @@ final class PlayerService: ObservableObject {
         }
         guard generation == resolveGeneration else { return }
 
+        // The user's own sources outrank the built-in platform source.
+        if networkState.connected, !usesOfflineQueue, CustomSourceStore.shared.hasEnabledSources {
+            if await resolveAndLoadUnblocked(track, generation: generation, resumeAt: resumeAt, onlyCustom: true) { return }
+            guard generation == resolveGeneration else { return }
+        }
+
         if cacheEnabled {
             do {
                 if let cached = try await AudioCache.shared.entry(
@@ -1310,7 +1316,8 @@ final class PlayerService: ObservableObject {
         _ track: Track,
         generation: Int,
         requiresActivePlayback: Bool = false,
-        resumeAt: TimeInterval = 0
+        resumeAt: TimeInterval = 0,
+        onlyCustom: Bool = false
     ) async -> Bool {
         guard generation == resolveGeneration,
               !requiresActivePlayback || isPlaying
@@ -1319,7 +1326,9 @@ final class PlayerService: ObservableObject {
         let resolution = await UnblockResolver.resolve(
             track,
             quality: SettingsManager.shared.preferredPlaybackQuality,
-            excluding: attemptedUnblockSources
+            excluding: onlyCustom
+                ? attemptedUnblockSources.union([.netease, .qq, .kugou, .qishui])
+                : attemptedUnblockSources
         )
         attemptedUnblockSources.formUnion(resolution.attemptedSources)
         guard let unblocked = resolution.source else { return false }
