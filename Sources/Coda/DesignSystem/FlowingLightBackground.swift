@@ -49,19 +49,17 @@ struct FlowingLightBackground: View {
     }
 
     private var glows: [Glow] {
+        // Two large, faint mists — pink and pale green — drifting on slow
+        // sinusoidal paths, like Sollin's ambient flow.
         if colorScheme == .dark {
             return [
-                Glow(x: 0.20, y: 0.16, diameter: 0.95, swing: 0.26, speed: 0.35, phase: 0.0, opacity: 0.50, color: Color(red: 0.16, green: 0.55, blue: 0.95)),
-                Glow(x: 0.85, y: 0.30, diameter: 0.85, swing: 0.24, speed: 0.28, phase: 1.7, opacity: 0.46, color: Color(red: 0.55, green: 0.30, blue: 0.95)),
-                Glow(x: 0.55, y: 0.78, diameter: 1.05, swing: 0.28, speed: 0.22, phase: 3.1, opacity: 0.42, color: Color(red: 0.95, green: 0.30, blue: 0.42)),
-                Glow(x: 0.12, y: 0.88, diameter: 0.75, swing: 0.22, speed: 0.40, phase: 4.4, opacity: 0.38, color: Color(red: 0.10, green: 0.80, blue: 0.70)),
+                Glow(x: 0.25, y: 0.22, diameter: 1.35, swing: 0.24, speed: 0.30, phase: 0.0, opacity: 0.30, color: Color(red: 0.95, green: 0.45, blue: 0.55)),
+                Glow(x: 0.80, y: 0.75, diameter: 1.30, swing: 0.22, speed: 0.24, phase: 2.4, opacity: 0.28, color: Color(red: 0.35, green: 0.85, blue: 0.60)),
             ]
         }
         return [
-            Glow(x: 0.20, y: 0.14, diameter: 0.95, swing: 0.26, speed: 0.35, phase: 0.0, opacity: 0.48, color: Color(red: 0.55, green: 0.75, blue: 1.00)),
-            Glow(x: 0.88, y: 0.26, diameter: 0.85, swing: 0.24, speed: 0.28, phase: 1.7, opacity: 0.44, color: Color(red: 0.85, green: 0.65, blue: 1.00)),
-            Glow(x: 0.55, y: 0.80, diameter: 1.05, swing: 0.28, speed: 0.22, phase: 3.1, opacity: 0.42, color: Color(red: 1.00, green: 0.65, blue: 0.70)),
-            Glow(x: 0.08, y: 0.90, diameter: 0.75, swing: 0.22, speed: 0.40, phase: 4.4, opacity: 0.38, color: Color(red: 0.55, green: 0.95, blue: 0.85)),
+            Glow(x: 0.25, y: 0.22, diameter: 1.35, swing: 0.24, speed: 0.30, phase: 0.0, opacity: 0.30, color: Color(red: 1.00, green: 0.72, blue: 0.78)),
+            Glow(x: 0.80, y: 0.75, diameter: 1.30, swing: 0.22, speed: 0.24, phase: 2.4, opacity: 0.28, color: Color(red: 0.62, green: 0.92, blue: 0.78)),
         ]
     }
 }
