@@ -1,9 +1,10 @@
 import SwiftUI
 
 #if os(iOS)
-/// Vinyl player style: the drawn disc + tonearm artwork. The disc spins
-/// while playing; the tonearm rests off the disc when paused, lands on the
-/// outer groove when playback starts, and walks inward with progress.
+/// Vinyl player style: the drawn disc + tonearm artwork. Only the cover
+/// spins while playing; the disc itself stays still. The tonearm rests off
+/// the disc when paused, lands on the outer groove when playback starts,
+/// and walks inward with progress.
 struct VinylArtworkView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -11,39 +12,56 @@ struct VinylArtworkView: View {
     let isPlaying: Bool
     let progressFraction: Double
 
-    @State private var spinAngle: Double = 0
+    @State private var accumulatedAngle: Double = 0
+    @State private var playingSince: Date?
 
     var body: some View {
-        GeometryReader { geometry in
-            let size = min(geometry.size.width, geometry.size.height)
-            ZStack {
-                Ellipse()
-                    .fill(Color.black.opacity(0.45))
-                    .frame(width: size * 0.94, height: size * 0.94)
-                    .blur(radius: size * 0.05)
-                    .offset(y: size * 0.045)
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0,
+                                paused: !isPlaying || reduceMotion)) { timeline in
+            GeometryReader { geometry in
+                let size = min(geometry.size.width, geometry.size.height)
                 ZStack {
+                    Ellipse()
+                        .fill(Color.black.opacity(0.45))
+                        .frame(width: size * 0.94, height: size * 0.94)
+                        .blur(radius: size * 0.05)
+                        .offset(y: size * 0.045)
                     Image("VinylDisc")
                         .resizable()
                         .scaledToFit()
+                        .frame(width: size, height: size)
                     cover(size: size)
+                        .rotationEffect(.degrees(spinAngle(at: timeline.date)))
                     Circle()
                         .fill(Color.black.opacity(0.85))
                         .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
                         .frame(width: size * 0.045, height: size * 0.045)
+                    tonearm(size: size)
                 }
-                .frame(width: size, height: size)
-                .rotationEffect(.degrees(spinAngle))
-                tonearm(size: size)
+                .frame(width: geometry.size.width, height: geometry.size.height)
             }
-            .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .task(id: isPlaying && !reduceMotion) {
-            guard isPlaying, !reduceMotion else { return }
-            while !Task.isCancelled {
-                spinAngle += 1.8
-                try? await Task.sleep(for: .milliseconds(50))
-            }
+        .onAppear { updateSpinClock(playing: isPlaying && !reduceMotion) }
+        .onChange(of: isPlaying) { playing in
+            updateSpinClock(playing: playing && !reduceMotion)
+        }
+        .onChange(of: reduceMotion) { reduced in
+            updateSpinClock(playing: isPlaying && !reduced)
+        }
+    }
+
+    private func spinAngle(at date: Date) -> Double {
+        guard let playingSince else { return accumulatedAngle }
+        return accumulatedAngle + date.timeIntervalSince(playingSince) * 36
+    }
+
+    private func updateSpinClock(playing: Bool) {
+        let now = Date()
+        if playing {
+            if playingSince == nil { playingSince = now }
+        } else {
+            accumulatedAngle = spinAngle(at: now)
+            playingSince = nil
         }
     }
 
@@ -109,17 +127,30 @@ struct VinylBackgroundView: View {
                 Image(platformImage: artwork)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .blur(radius: 60)
+                    .blur(radius: 72)
                     .overlay(tintOverlay)
             }
         }
         .ignoresSafeArea()
     }
 
-    /// Light mode brightens the artwork colors toward white; dark mode
-    /// keeps the current deeper tint.
-    private var tintOverlay: Color {
-        colorScheme == .dark ? Color.black.opacity(0.2) : Color.white.opacity(0.35)
+    /// Light mode lifts the artwork into a pale top-to-bottom wash like
+    /// the reference player; dark mode keeps the current deeper tint.
+    @ViewBuilder
+    private var tintOverlay: some View {
+        if colorScheme == .dark {
+            Color.black.opacity(0.2)
+        } else {
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(0.58),
+                    Color(red: 1.0, green: 0.86, blue: 0.82).opacity(0.30),
+                    Color.black.opacity(0.10)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
     }
 
     private var customImage: PlatformImage? {
