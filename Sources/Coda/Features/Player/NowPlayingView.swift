@@ -1647,6 +1647,19 @@ struct NowPlayingTrackMoreMenu: View {
         #endif
     }
 
+    #if os(iOS)
+    private var customCoverURL: URL? {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("custom-covers/\(track.id).jpg")
+    }
+
+    private var hasCustomCover: Bool {
+        _ = customCoverVersion
+        guard let customCoverURL else { return false }
+        return FileManager.default.fileExists(atPath: customCoverURL.path)
+    }
+    #endif
+
     private var moreButtonLabel: some View {
         Image(systemName: "ellipsis")
             .font(usesPortraitStyle ? .title3.weight(.semibold) : .system(size: 22, weight: .medium))
@@ -1698,6 +1711,14 @@ struct NowPlayingTrackMoreMenu: View {
         } label: { Label("背景", systemImage: "photo.artframe") }
         Button { photoPickerPurpose = "cover"; showsPhotoPicker = true } label: {
             Label("自定义封面", systemImage: "photo.badge.plus")
+        }
+        if hasCustomCover {
+            Button {
+                if let url = customCoverURL { try? FileManager.default.removeItem(at: url) }
+                customCoverVersion += 1
+            } label: {
+                Label("恢复默认封面", systemImage: "arrow.uturn.backward")
+            }
         }
         #endif
         Divider()
