@@ -975,22 +975,36 @@ struct NowPlayingView: View {
         let layout = geometry(reserving: rowHeight)
         let leftWidth = layout.halfWidth
         let rightWidth = layout.panelWidth
-        let coverSize = max(0, min(layout.playerWidth, contentHeight - rowHeight))
+        let isVinyl = playerStyle == "vinyl"
+        let coverSize = max(0, min(layout.playerWidth, isVinyl ? contentHeight : contentHeight - rowHeight))
         let content = HStack(spacing: 0) {
             VStack(spacing: 0) {
-                artworkView(size: coverSize)
-                    .accessibilityIdentifier("landscapePlayerArtwork")
-                Spacer(minLength: metadataSpacing)
-                NowPlayingTrackInfoRow(onOpenDestination: openTrackDestination,
-                                       largeMetadata: true, movesMoreToDeviceRow: true,
-                                       showsMoreBesideFavorite: true,
-                                       onAddToPlaylist: togglePlaylistPanel)
-                    .frame(width: coverSize, height: iPadMetadataHeight)
-                    .offset(y: -rowBottomInset)
+                if isVinyl {
+                    VinylArtworkView(image: artworkImage, isPlaying: player.isPlaying,
+                                     progressFraction: player.duration > 0 ? player.progress / player.duration : 0)
+                        .frame(width: coverSize, height: coverSize)
+                        .accessibilityIdentifier("landscapePlayerArtwork")
+                } else {
+                    artworkView(size: coverSize)
+                        .accessibilityIdentifier("landscapePlayerArtwork")
+                    Spacer(minLength: metadataSpacing)
+                    NowPlayingTrackInfoRow(onOpenDestination: openTrackDestination,
+                                           largeMetadata: true, movesMoreToDeviceRow: true,
+                                           showsMoreBesideFavorite: true,
+                                           onAddToPlaylist: togglePlaylistPanel)
+                        .frame(width: coverSize, height: iPadMetadataHeight)
+                        .offset(y: -rowBottomInset)
+                }
             }
             .frame(width: leftWidth, height: contentHeight)
 
-            landscapeLyricsColumn(width: rightWidth, metrics: metrics)
+            Group {
+                if isVinyl, iPadPanel == .lyrics, playlistTrack == nil {
+                    vinylLandscapeColumn(width: rightWidth, metrics: metrics)
+                } else {
+                    landscapeLyricsColumn(width: rightWidth, metrics: metrics)
+                }
+            }
                 .frame(width: rightWidth, height: contentHeight)
                 .padding(.trailing, layout.horizontalInset)
         }
@@ -1010,6 +1024,33 @@ struct NowPlayingView: View {
         }
         .accessibilityIdentifier("landscapeNowPlaying")
         return portraitControlsAutoHide(content, showsArtwork: false)
+    }
+
+    /// Vinyl landscape: metadata and the three-line lyric preview above the
+    /// same playback controls as portrait.
+    private func vinylLandscapeColumn(width: CGFloat, metrics: ControlMetrics) -> some View {
+        let controlsWidth = width + 16
+        return VStack(spacing: 0) {
+            NowPlayingTrackInfoRow(
+                onOpenDestination: openTrackDestination,
+                metadataOnly: true,
+                largeMetadata: true,
+                usesPortraitHeaderSizing: true
+            )
+            .frame(width: controlsWidth, alignment: .center)
+            .frame(minHeight: iPadMetadataHeight)
+            .fixedSize(horizontal: false, vertical: true)
+            PortraitLyricPreview()
+                .frame(width: controlsWidth, height: 80)
+                .padding(.top, 10)
+            Spacer(minLength: 0)
+            portraitPlaybackControls(width: controlsWidth, allowsArtwork: true, metrics: metrics)
+                .background {
+                    GeometryReader { controls in
+                        Color.clear.preference(key: PortraitControlsHeightKey.self, value: controls.size.height)
+                    }
+                }
+        }
     }
 
     private func landscapeLyricsColumn(width: CGFloat, metrics: ControlMetrics) -> some View {
