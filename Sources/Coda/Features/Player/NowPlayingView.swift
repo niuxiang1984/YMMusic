@@ -207,6 +207,7 @@ struct NowPlayingView: View {
         #endif
     }
 
+    @ViewBuilder
     private var backdrop: some View {
         #if os(iOS)
         if playerStyle == "vinyl" {
