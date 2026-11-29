@@ -4,6 +4,7 @@ import SwiftUI
 
 struct LibraryView: View {
     @Binding var showLogin: Bool
+    var showsSettingsButton = true
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openDestination) private var openDestination
     @EnvironmentObject private var account: AccountStore
@@ -50,13 +51,15 @@ struct LibraryView: View {
             }
         }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            if showsSettingsButton {
+                ToolbarItem(placement: .primaryAction) {
                 Button {
                     showSettings = true
                 } label: {
                     Image(systemName: "gearshape")
                 }
                 .accessibilityLabel("设置")
+            }
             }
         }
         .sheet(isPresented: $showSettings) {

@@ -10,7 +10,7 @@ extension IOSTab {
         .init(tab: .home, title: "推荐", icon: "house"),
         .init(tab: .search, title: "探索", icon: "magnifyingglass"),
         .init(tab: .musicLibrary, title: "音乐库", icon: "music.note.square.stack"),
-        .init(tab: .library, title: "我的", icon: "person.crop.circle"),
+        .init(tab: .library, title: "设置", icon: "gearshape"),
     ]
 }
 

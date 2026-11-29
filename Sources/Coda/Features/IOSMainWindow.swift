@@ -1044,8 +1044,8 @@ public struct IOSMainWindow: View {
             Tab("音乐库", systemImage: "music.note.square.stack.fill", value: .musicLibrary) {
                 tabStack(.musicLibrary) { MusicLibraryView() }
             }
-            Tab("我的", systemImage: "person.crop.circle", value: .library) {
-                tabStack(.library) { LibraryView(showLogin: $showLogin) }
+            Tab("设置", systemImage: "gearshape", value: .library) {
+                tabStack(.library) { SettingsTabView(showLogin: $showLogin) }
             }
         }
     }
@@ -1057,7 +1057,7 @@ public struct IOSMainWindow: View {
                 page(.home) { tabStack(.home) { HomeView() } }
                 page(.search) { tabStack(.search) { SearchView(query: "").id(account.sessionRevision) } }
                 page(.musicLibrary) { tabStack(.musicLibrary) { MusicLibraryView() } }
-                page(.library) { tabStack(.library) { LibraryView(showLogin: $showLogin) } }
+                page(.library) { tabStack(.library) { SettingsTabView(showLogin: $showLogin) } }
             }
 
             legacyBottomBar
@@ -1128,6 +1128,41 @@ public struct IOSMainWindow: View {
         case .musicLibrary: return $musicLibraryPath
         case .library: return $libraryPath
         }
+    }
+}
+
+/// The settings tab: settings content with the profile avatar at the
+/// top right, which pushes the 我的 page.
+private struct SettingsTabView: View {
+    @Binding var showLogin: Bool
+    @EnvironmentObject private var account: AccountStore
+
+    var body: some View {
+        SettingsView()
+            .navigationTitle("设置")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    NavigationLink {
+                        LibraryView(showLogin: $showLogin, showsSettingsButton: false)
+                    } label: {
+                        avatarIcon
+                    }
+                    .accessibilityLabel("我的")
+                }
+            }
+    }
+
+    private var avatarIcon: some View {
+        AsyncImage(url: account.profile?.avatarUrl.flatMap { URL(string: $0) }) { phase in
+            if let image = phase.image {
+                image.resizable().scaledToFill()
+            } else {
+                Image(systemName: "person.crop.circle.fill")
+                    .resizable().scaledToFit()
+            }
+        }
+        .frame(width: 28, height: 28)
+        .clipShape(Circle())
     }
 }
 
