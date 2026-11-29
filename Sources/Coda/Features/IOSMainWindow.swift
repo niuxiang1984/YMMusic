@@ -1041,7 +1041,7 @@ public struct IOSMainWindow: View {
             Tab("探索", systemImage: "magnifyingglass", value: .search) {
                 tabStack(.search) { SearchView(query: "").id(account.sessionRevision) }
             }
-            Tab("音乐库", image: "MusicLibraryIcon", value: .musicLibrary) {
+            Tab("音乐库", systemImage: "music.note.square.stack.fill", value: .musicLibrary) {
                 tabStack(.musicLibrary) { MusicLibraryView() }
             }
             Tab("我的", systemImage: "person.crop.circle", value: .library) {
