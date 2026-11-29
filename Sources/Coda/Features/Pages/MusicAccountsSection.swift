@@ -386,7 +386,7 @@ struct LoginStatusIcon: View {
             let shoulderRadius = radius * 0.52
             let shoulderCenter = CGPoint(x: center.x, y: center.y + radius * 0.58)
             path.addArc(center: shoulderCenter, radius: shoulderRadius,
-                        startAngle: .degrees(180), endAngle: .degrees(360), clockwise: true)
+                        startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
             path.move(to: CGPoint(x: center.x - shoulderRadius, y: shoulderCenter.y))
             path.addLine(to: CGPoint(x: center.x + shoulderRadius, y: shoulderCenter.y))
             context.stroke(path, with: .color(Theme.accent),
