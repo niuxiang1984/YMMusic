@@ -1712,7 +1712,8 @@ struct NowPlayingTrackMoreMenu: View {
     @AppStorage("playerBackground") private var playerBackground = "artwork"
     @AppStorage("playerBackgroundCustomVersion") private var playerBackgroundCustomVersion = 0
     @AppStorage("customCoverVersion") private var customCoverVersion = 0
-    @State private var showsMoreSheet = false
+    @State private var showsMorePopover = false
+    @State private var morePanel: MorePanel = .root
     @State private var showsPhotoPicker = false
     @State private var photoPickerPurpose = "background"
     @State private var photoPickerItem: PhotosPickerItem?
@@ -1760,7 +1761,7 @@ struct NowPlayingTrackMoreMenu: View {
         .accessibilityLabel("更多操作")
         .accessibilityIdentifier(accessibilityID)
         #else
-        Button { showsMoreSheet = true } label: {
+        Button { morePanel = .root; showsMorePopover = true } label: {
             moreButtonLabel
         }
         .buttonStyle(.pressable)
@@ -1768,8 +1769,9 @@ struct NowPlayingTrackMoreMenu: View {
         .contentShape(Rectangle())
         .accessibilityLabel("更多操作")
         .accessibilityIdentifier(accessibilityID)
-        .sheet(isPresented: $showsMoreSheet) {
-            moreSheet
+        .popover(isPresented: $showsMorePopover) {
+            morePanelView
+                .compactAdaptationNone()
         }
         .photosPicker(isPresented: $showsPhotoPicker, selection: $photoPickerItem, matching: .images)
         .onChange(of: photoPickerItem) { item in
@@ -1818,143 +1820,239 @@ struct NowPlayingTrackMoreMenu: View {
     }
 
     #if os(iOS)
-    /// All more-actions in one sheet, submenus expanded, so nothing hides
-    /// behind the system menu's height limit or a second tap.
-    private var moreSheet: some View {
-        NavigationStack {
-            List {
-                if usesPortraitStyle {
-                    portraitSheetSections
-                } else {
-                    standardSheetSections
-                }
-            }
-            .navigationTitle("更多操作")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") { showsMoreSheet = false }
-                }
-            }
-        }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .preferredColorScheme(.dark)
+    private enum MorePanel {
+        case root, lyricsSource, sleepTimer, playerStyle, background, artists
     }
 
-    @ViewBuilder
-    private var portraitSheetSections: some View {
-        if showsPlaybackControls {
-            Section("播放控制") { playbackControls }
-        }
-        lyricsSourceSection
-        if showsLyricsAdjustment {
-            Section("歌词时间") { lyricsTimingButtons }
-        }
-        sleepTimerSection
-        Section("播放器样式") {
-            checkRow("唱片", systemImage: "opticaldisc", selected: playerStyle == "vinyl") {
-                playerStyle = "vinyl"
-            }
-            checkRow("经典", systemImage: "square", selected: playerStyle == "classic") {
-                playerStyle = "classic"
-            }
-        }
-        Section("背景") {
-            checkRow("封面模糊", systemImage: "photo", selected: playerBackground == "artwork") {
-                playerBackground = "artwork"
-            }
-            checkRow("自定义图片", systemImage: "photo.on.rectangle", selected: playerBackground == "custom") {
-                presentPhotoPicker(purpose: "background")
-            }
-            checkRow("跟随主题", systemImage: "circle.lefthalf.filled", selected: playerBackground == "theme") {
-                playerBackground = "theme"
-            }
-        }
-        Section("封面") {
-            Button { presentPhotoPicker(purpose: "cover") } label: {
-                Label("自定义封面", systemImage: "photo.badge.plus")
-            }
-            if hasCustomCover {
-                Button {
-                    if let url = customCoverURL { try? FileManager.default.removeItem(at: url) }
-                    customCoverVersion += 1
-                    NowPlayingManager.shared.refreshArtwork(for: track)
-                    showsMoreSheet = false
-                } label: {
-                    Label("恢复默认封面", systemImage: "arrow.uturn.backward")
-                }
-            }
-        }
-        Section("前往") {
-            if track.album.id != 0 {
-                let album = track.album
-                Button { openDestination(.album(album.id)) } label: {
-                    Label("前往专辑：" + album.name, systemImage: "music.note.list")
-                }
-            }
-            ForEach(track.artists.filter { $0.id != 0 }) { artist in
-                Button { openDestination(.artist(artist.id)) } label: {
-                    Label("前往歌手：" + artist.name, systemImage: "music.mic")
-                }
-            }
-        }
-        Section {
-            if let url = track.musicShareURL {
-                ShareLink(item: url) { Label("分享", systemImage: "square.and.arrow.up") }
-            }
-            TrackDownloadActions(track: track, showsIcons: true)
-        }
-    }
-
-    @ViewBuilder
-    private var standardSheetSections: some View {
-        if showsPlaybackControls {
-            Section("播放控制") { playbackControls }
-        }
-        Section {
-            Button {
-                Platform.copyToPasteboard(string: track.musicShareURL?.absoluteString ?? "")
-                ToastCenter.shared.show(String(localized: "链接已复制"))
-                showsMoreSheet = false
-            } label: {
-                Label("复制链接", systemImage: "link")
-            }
-        }
-        sleepTimerSection
-        lyricsSourceSection
-        if showsLyricsAdjustment {
-            Section("歌词时间") { lyricsTimingButtons }
-        }
-        Section {
-            TrackDownloadActions(track: track, showsIcons: true)
-        }
-    }
-
-    private var lyricsSourceSection: some View {
-        Section {
-            ForEach(LyricsSource.allCases) { source in
-                Button {
-                    Task { await player.selectLyricsSource(source) }
-                    showsMoreSheet = false
-                } label: {
-                    HStack {
-                        Text(source.title)
-                        Spacer()
-                        if source == player.lyricsSource {
-                            Image(systemName: "checkmark")
+    /// Menu-style popup: the root panel lists the complete directory, and
+    /// grouped entries open a second-level panel instead of a system menu
+    /// that truncates the list.
+    private var morePanelView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                switch morePanel {
+                case .root:
+                    rootPanelRows
+                case .lyricsSource:
+                    panelHeader("歌词来源")
+                    lyricsSourceRows
+                case .sleepTimer:
+                    panelHeader("睡眠定时")
+                    sleepTimerRows
+                case .playerStyle:
+                    panelHeader("播放器样式")
+                    checkRow("唱片", systemImage: "opticaldisc", selected: playerStyle == "vinyl") {
+                        playerStyle = "vinyl"
+                    }
+                    checkRow("经典", systemImage: "square", selected: playerStyle == "classic") {
+                        playerStyle = "classic"
+                    }
+                case .background:
+                    panelHeader("背景")
+                    checkRow("封面模糊", systemImage: "photo", selected: playerBackground == "artwork") {
+                        playerBackground = "artwork"
+                    }
+                    checkRow("自定义图片", systemImage: "photo.on.rectangle", selected: playerBackground == "custom") {
+                        presentPhotoPicker(purpose: "background")
+                    }
+                    checkRow("跟随主题", systemImage: "circle.lefthalf.filled", selected: playerBackground == "theme") {
+                        playerBackground = "theme"
+                    }
+                case .artists:
+                    panelHeader("前往歌手")
+                    ForEach(track.artists.filter { $0.id != 0 }) { artist in
+                        panelRow(artist.name, systemImage: "music.mic") {
+                            openDestination(.artist(artist.id))
                         }
                     }
                 }
             }
-        } header: {
-            Text(player.lyricsSourceLoading ? "歌词来源（加载中…）" : "歌词来源")
-        } footer: {
-            if !lyricsSourceStatus.isEmpty {
-                Text(lyricsSourceStatus)
-            }
+            .padding(.vertical, 8)
+        }
+        .frame(width: 320, height: morePanelHeight)
+        .preferredColorScheme(.dark)
+    }
+
+    private var morePanelHeight: CGFloat {
+        switch morePanel {
+        case .root: return 540
+        case .lyricsSource: return 360
+        case .sleepTimer: return 340
+        case .playerStyle: return 140
+        case .background: return 180
+        case .artists: return 240
+        }
+    }
+
+    @ViewBuilder
+    private var rootPanelRows: some View {
+        if usesPortraitStyle {
+            portraitRootRows
+        } else {
+            standardRootRows
+        }
+    }
+
+    @ViewBuilder
+    private var portraitRootRows: some View {
+        if showsPlaybackControls {
+            playbackControls
+            Divider()
+        }
+        panelRow("歌词来源", systemImage: "quote.bubble", chevron: true) {
+            morePanel = .lyricsSource
         }
         .disabled(player.currentTrack == nil)
+        if showsLyricsAdjustment {
+            lyricsTimingButtons
+                .padding(.horizontal, 16)
+                .frame(height: 44)
+        }
+        Divider()
+        panelRow("睡眠定时", systemImage: "timer", subtitle: sleepTimerStatus, chevron: true) {
+            morePanel = .sleepTimer
+        }
+        panelRow("播放器样式", systemImage: "play.rectangle",
+                 subtitle: playerStyle == "vinyl" ? "唱片" : "经典", chevron: true) {
+            morePanel = .playerStyle
+        }
+        panelRow("背景", systemImage: "photo.artframe",
+                 subtitle: playerBackground == "artwork" ? "封面模糊" : (playerBackground == "custom" ? "自定义图片" : "跟随主题"),
+                 chevron: true) {
+            morePanel = .background
+        }
+        panelRow("自定义封面", systemImage: "photo.badge.plus") {
+            presentPhotoPicker(purpose: "cover")
+        }
+        if hasCustomCover {
+            panelRow("恢复默认封面", systemImage: "arrow.uturn.backward") {
+                if let url = customCoverURL { try? FileManager.default.removeItem(at: url) }
+                customCoverVersion += 1
+                NowPlayingManager.shared.refreshArtwork(for: track)
+                showsMorePopover = false
+            }
+        }
+        Divider()
+        if track.album.id != 0 {
+            let album = track.album
+            panelRow("前往专辑：" + album.name, systemImage: "music.note.list") {
+                openDestination(.album(album.id))
+            }
+        }
+        if track.artists.contains(where: { $0.id != 0 }) {
+            panelRow("前往歌手", systemImage: "music.mic", chevron: true) {
+                morePanel = .artists
+            }
+        }
+        Divider()
+        if let url = track.musicShareURL {
+            ShareLink(item: url) { Label("分享", systemImage: "square.and.arrow.up") }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .frame(height: 40)
+        }
+        TrackDownloadActions(track: track, showsIcons: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 40)
+    }
+
+    @ViewBuilder
+    private var standardRootRows: some View {
+        if showsPlaybackControls {
+            playbackControls
+            Divider()
+        }
+        panelRow("复制链接", systemImage: "link") {
+            Platform.copyToPasteboard(string: track.musicShareURL?.absoluteString ?? "")
+            ToastCenter.shared.show(String(localized: "链接已复制"))
+            showsMorePopover = false
+        }
+        Divider()
+        panelRow("睡眠定时", systemImage: "timer", subtitle: sleepTimerStatus, chevron: true) {
+            morePanel = .sleepTimer
+        }
+        panelRow("歌词来源", systemImage: "quote.bubble", chevron: true) {
+            morePanel = .lyricsSource
+        }
+        .disabled(player.currentTrack == nil)
+        if showsLyricsAdjustment {
+            lyricsTimingButtons
+                .padding(.horizontal, 16)
+                .frame(height: 44)
+        }
+        Divider()
+        TrackDownloadActions(track: track, showsIcons: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 40)
+    }
+
+    private func panelHeader(_ title: String) -> some View {
+        Button { morePanel = .root } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.left")
+                Text(title).font(.headline)
+                Spacer()
+            }
+            .frame(height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+    }
+
+    private func panelRow(_ title: String, systemImage: String, subtitle: String? = nil,
+                          chevron: Bool = false, action: @escaping () -> Void) -> some View {
+        Button { action() } label: {
+            HStack {
+                Label(title, systemImage: systemImage)
+                    .lineLimit(1)
+                Spacer()
+                if let subtitle {
+                    Text(subtitle)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                if chevron {
+                    Image(systemName: "chevron.right")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(height: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+    }
+
+    @ViewBuilder
+    private var lyricsSourceRows: some View {
+        ForEach(LyricsSource.allCases) { source in
+            Button {
+                Task { await player.selectLyricsSource(source) }
+                showsMorePopover = false
+            } label: {
+                HStack {
+                    Text(source.title)
+                    Spacer()
+                    if source == player.lyricsSource {
+                        Image(systemName: "checkmark")
+                    }
+                }
+                .frame(height: 40)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+        }
+        if !lyricsSourceStatus.isEmpty {
+            Text(lyricsSourceStatus)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+        }
     }
 
     private var lyricsSourceStatus: String {
@@ -1966,36 +2064,35 @@ struct NowPlayingTrackMoreMenu: View {
         return "当前：\(source.title) · \(format)"
     }
 
-    private var sleepTimerSection: some View {
-        Section("睡眠定时") {
-            if let sleepTimerStatus {
-                Label(sleepTimerStatus, systemImage: "timer")
-                    .foregroundStyle(.secondary)
-            }
-            HStack(spacing: 8) {
-                ForEach([15, 30, 45, 60, 90], id: \.self) { minutes in
-                    Button(String(localized: "\(minutes) 分钟")) {
-                        player.sleepTimer.schedule(afterMinutes: minutes)
-                        showsMoreSheet = false
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                }
+    @ViewBuilder
+    private var sleepTimerRows: some View {
+        if let sleepTimerStatus {
+            Label(sleepTimerStatus, systemImage: "timer")
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 16)
+                .frame(height: 40)
+        }
+        ForEach([15, 30, 45, 60, 90], id: \.self) { minutes in
+            panelRow(String(localized: "\(minutes) 分钟"), systemImage: "timer") {
+                player.sleepTimer.schedule(afterMinutes: minutes)
+                showsMorePopover = false
             }
             .disabled(!player.hasCurrentTrack)
-            Button {
-                player.sleepTimer.scheduleAtEndOfCurrentTrack()
-                showsMoreSheet = false
-            } label: {
-                Label("当前歌曲结束时停止", systemImage: "music.note")
+        }
+        panelRow("当前歌曲结束时停止", systemImage: "music.note") {
+            player.sleepTimer.scheduleAtEndOfCurrentTrack()
+            showsMorePopover = false
+        }
+        .disabled(!player.hasCurrentTrack)
+        if player.sleepTimer.state.isActive {
+            Button("取消睡眠定时", role: .destructive) {
+                player.sleepTimer.cancel()
+                showsMorePopover = false
             }
-            .disabled(!player.hasCurrentTrack)
-            if player.sleepTimer.state.isActive {
-                Button("取消睡眠定时", role: .destructive) {
-                    player.sleepTimer.cancel()
-                    showsMoreSheet = false
-                }
-            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .frame(height: 40)
         }
     }
 
@@ -2017,7 +2114,7 @@ struct NowPlayingTrackMoreMenu: View {
                           action: @escaping () -> Void) -> some View {
         Button {
             action()
-            showsMoreSheet = false
+            showsMorePopover = false
         } label: {
             HStack {
                 Label(title, systemImage: systemImage)
@@ -2026,12 +2123,16 @@ struct NowPlayingTrackMoreMenu: View {
                     Image(systemName: "checkmark")
                 }
             }
+            .frame(height: 40)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
     }
 
     private func presentPhotoPicker(purpose: String) {
         photoPickerPurpose = purpose
-        showsMoreSheet = false
+        showsMorePopover = false
         Task {
             try? await Task.sleep(for: .milliseconds(350))
             showsPhotoPicker = true
@@ -2039,7 +2140,7 @@ struct NowPlayingTrackMoreMenu: View {
     }
 
     private func openDestination(_ destination: Destination) {
-        showsMoreSheet = false
+        showsMorePopover = false
         Task {
             try? await Task.sleep(for: .milliseconds(300))
             onOpenDestination?(destination)
@@ -2428,6 +2529,19 @@ struct NowPlayingScrubber: View {
 
 
 /// Shared by the iPad/iPhone detail controls and the desktop detail menu.
+#if os(iOS)
+private extension View {
+    @ViewBuilder
+    func compactAdaptationNone() -> some View {
+        if #available(iOS 16.4, *) {
+            self.presentationCompactAdaptation(.none)
+        } else {
+            self
+        }
+    }
+}
+#endif
+
 private struct LyricsSourceMenu: View {
     @EnvironmentObject private var player: PlayerService
 
