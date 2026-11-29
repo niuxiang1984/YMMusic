@@ -19,7 +19,7 @@ struct FlowingLightBackground: View {
                             .fill(glow.color.opacity(glow.opacity))
                             .frame(width: geo.size.width * glow.diameter,
                                    height: geo.size.width * glow.diameter)
-                            .blur(radius: 55)
+                            .blur(radius: 90)
                             .position(positions(t: t, size: geo.size)[glow.index])
                     }
                 }
@@ -83,13 +83,13 @@ struct FlowingLightBackground: View {
         // fainter than light mode.
         if colorScheme == .dark {
             return [
-                Glow(index: 0, diameter: 0.85, speed: 0.31, phase: 0.0, speed2: 0.53, phase2: 1.9, opacity: 0.22, color: Color(red: 1.00, green: 0.62, blue: 0.72)),
-                Glow(index: 1, diameter: 0.85, speed: 0.27, phase: 2.4, speed2: 0.47, phase2: 4.1, opacity: 0.20, color: Color(red: 0.45, green: 0.90, blue: 0.65)),
+                Glow(index: 0, diameter: 1.15, speed: 0.31, phase: 0.0, speed2: 0.53, phase2: 1.9, opacity: 0.16, color: Color(red: 1.00, green: 0.74, blue: 0.80)),
+                Glow(index: 1, diameter: 1.15, speed: 0.27, phase: 2.4, speed2: 0.47, phase2: 4.1, opacity: 0.15, color: Color(red: 0.58, green: 0.94, blue: 0.74)),
             ]
         }
         return [
-            Glow(index: 0, diameter: 0.85, speed: 0.31, phase: 0.0, speed2: 0.53, phase2: 1.9, opacity: 0.30, color: Color(red: 1.00, green: 0.68, blue: 0.76)),
-            Glow(index: 1, diameter: 0.85, speed: 0.27, phase: 2.4, speed2: 0.47, phase2: 4.1, opacity: 0.27, color: Color(red: 0.55, green: 0.92, blue: 0.72)),
+            Glow(index: 0, diameter: 1.15, speed: 0.31, phase: 0.0, speed2: 0.53, phase2: 1.9, opacity: 0.22, color: Color(red: 1.00, green: 0.78, blue: 0.84)),
+            Glow(index: 1, diameter: 1.15, speed: 0.27, phase: 2.4, speed2: 0.47, phase2: 4.1, opacity: 0.20, color: Color(red: 0.68, green: 0.95, blue: 0.80)),
         ]
     }
 }

@@ -92,8 +92,8 @@ struct VinylArtworkView: View {
         .clipShape(Circle())
         .overlay {
             Circle()
-                .stroke(Color.white.opacity(0.38), lineWidth: max(1, size * 0.002))
-                .padding(max(3, size * 0.022))
+                .stroke(Color.white.opacity(0.24), lineWidth: max(1, size * 0.002))
+                .padding(max(3, size * 0.03))
         }
     }
 
@@ -119,6 +119,36 @@ struct VinylArtworkView: View {
     }
 }
 
+
+/// Faint white flowing light drifting over the blurred player backdrop.
+private struct WhiteFlowingLight: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
+            let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+            GeometryReader { geo in
+                ZStack {
+                    mist(t: t, size: geo.size, speed: 0.24, phase: 0.6, opacity: 0.13)
+                    mist(t: t, size: geo.size, speed: 0.19, phase: 3.4, opacity: 0.10)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func mist(t: Double, size: CGSize, speed: Double, phase: Double, opacity: Double) -> some View {
+        Circle()
+            .fill(Color.white.opacity(opacity))
+            .frame(width: size.width * 1.1, height: size.width * 1.1)
+            .blur(radius: 80)
+            .position(
+                x: size.width * (0.5 + 0.38 * sin(t * speed + phase)),
+                y: size.height * (0.5 + 0.38 * cos(t * speed * 0.83 + phase))
+            )
+    }
+}
+
 /// Background for the vinyl style: blurred artwork by default, a custom
 /// picture, or the theme's black/white when there is no artwork.
 struct VinylBackgroundView: View {
@@ -135,13 +165,13 @@ struct VinylBackgroundView: View {
                 Image(platformImage: custom)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .overlay(tintOverlay)
+                    .overlay { ZStack { tintOverlay; WhiteFlowingLight() } }
             } else if background != "theme", let artwork {
                 Image(platformImage: artwork)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .blur(radius: 72)
-                    .overlay(tintOverlay)
+                    .overlay { ZStack { tintOverlay; WhiteFlowingLight() } }
             }
         }
         .ignoresSafeArea()
@@ -156,9 +186,9 @@ struct VinylBackgroundView: View {
         } else {
             LinearGradient(
                 colors: [
-                    Color.white.opacity(0.58),
-                    Color(red: 1.0, green: 0.86, blue: 0.82).opacity(0.30),
-                    Color.black.opacity(0.10)
+                    Color.white.opacity(0.74),
+                    Color(red: 1.0, green: 0.88, blue: 0.84).opacity(0.42),
+                    Color.black.opacity(0.04)
                 ],
                 startPoint: .top,
                 endPoint: .bottom

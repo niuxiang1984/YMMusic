@@ -611,8 +611,8 @@ struct NowPlayingView: View {
                 .frame(width: controlsWidth, alignment: .center)
                 .frame(minHeight: iPadMetadataHeight)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 10)
-                .padding(.bottom, 10)
+                .padding(.top, 2)
+                .padding(.bottom, 18)
                 PortraitLyricPreview()
                     .frame(width: controlsWidth, height: lyricPreviewHeight)
                     .padding(.bottom, 2)
@@ -1438,6 +1438,7 @@ private struct ActiveKaraokeLyricText: View {
     let words: [LyricWord]
     let size: CGFloat
     let weight: Font.Weight
+    var alignment: NSTextAlignment = .left
     @EnvironmentObject private var player: PlayerService
     @ObservedObject private var cursor = PlayerService.shared.lyricsCursor
     @ObservedObject private var windowVisibility = MainWindowVisibility.shared
@@ -1462,6 +1463,7 @@ private struct ActiveKaraokeLyricText: View {
         // playback tick or re-lays out LazyVStack during a karaoke wipe.
         KaraokeLyricLine(
             line: line, words: words, size: size, weight: weight,
+            alignment: alignment,
             playing: lyricsPresented && player.isPlaying && windowVisibility.isVisible && allowsAnimation
         )
         .padding(-8) // Native drawing reserves room for glow and lifted ascenders.
@@ -1485,7 +1487,8 @@ private struct PortraitLyricPreview: View {
                     if index == active, index < lyrics.lines.count,
                        let words = lyrics.lines[index].words, !words.isEmpty {
                         ActiveKaraokeLyricText(line: lyrics.lines[index], words: words,
-                                               size: 17, weight: .semibold)
+                                               size: 17, weight: .semibold,
+                                               alignment: .center)
                             .frame(maxWidth: .infinity, minHeight: 22)
                     } else {
                         Text(index < lyrics.lines.count ? lyrics.lines[index].text : " ")
