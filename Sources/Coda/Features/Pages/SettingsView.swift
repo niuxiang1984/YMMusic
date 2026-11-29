@@ -35,6 +35,10 @@ struct SettingsView: View {
     var body: some View {
         settingsForm
             .accessibilityIdentifier("settingsForm")
+        #if os(iOS)
+            .scrollContentBackground(.hidden)
+            .background { FlowingLightBackground() }
+        #endif
     }
 
     private var settingsForm: some View {
