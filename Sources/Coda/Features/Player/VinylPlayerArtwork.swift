@@ -174,6 +174,11 @@ struct VinylBackgroundView: View {
                     .overlay { ZStack { tintOverlay; WhiteFlowingLight() } }
             }
         }
+        // Fill the proposed size instead of sizing to the artwork's aspect:
+        // a wide backdrop image must not stretch the player ZStack and push
+        // the landscape content down.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
         .ignoresSafeArea()
     }
 
