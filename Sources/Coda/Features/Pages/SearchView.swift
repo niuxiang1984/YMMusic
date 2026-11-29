@@ -318,11 +318,32 @@ final class SearchViewModel: ObservableObject {
 
 }
 
+/// Past searches shown under the iOS search field instead of hot keywords.
+private enum SearchHistoryStore {
+    private static let key = "searchHistory.v1"
+    private static let limit = 12
+
+    static func load() -> [String] {
+        UserDefaults.standard.stringArray(forKey: key) ?? []
+    }
+
+    static func record(_ query: String) -> [String] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return load() }
+        var history = load().filter { $0 != trimmed }
+        history.insert(trimmed, at: 0)
+        history = Array(history.prefix(limit))
+        UserDefaults.standard.set(history, forKey: key)
+        return history
+    }
+}
+
 struct SearchView: View {
     private var phoneLayout = PhonePageLayout()
     @StateObject private var model: SearchViewModel
     @State private var searchText: String = ""
     @State private var searchKeywords: [String] = []
+    @State private var searchHistory: [String] = SearchHistoryStore.load()
     @FocusState private var searchFocused: Bool
     @Binding private var focusRequested: Bool
     #if os(iOS)
@@ -341,6 +362,9 @@ struct SearchView: View {
         .background { FlowingLightBackground() }
         #endif
         .onSubmit(of: .search) {
+            #if os(iOS)
+            searchHistory = SearchHistoryStore.record(searchText)
+            #endif
             model.setQuery(searchText)
             #if os(iOS)
             if UIDevice.current.userInterfaceIdiom == .pad, iPadChrome == .legacy {
@@ -351,6 +375,13 @@ struct SearchView: View {
         .onChange(of: searchText) { newValue in
             model.setQuery(newValue)
         }
+        #if os(iOS)
+        .onChange(of: searchFocused) { focused in
+            if !focused {
+                searchHistory = SearchHistoryStore.record(searchText)
+            }
+        }
+        #endif
         .appRootNavigationTitle(searchText.isEmpty
                                 ? String(localized: "探索")
                                 : String(localized: "搜索：\(searchText)"))
@@ -362,6 +393,10 @@ struct SearchView: View {
             searchKeywords = []
             let provider = MusicProviderContext.shared.current
             let keyword = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+            #if os(iOS)
+            // An empty field shows past searches, not hot keywords.
+            guard !keyword.isEmpty else { return }
+            #endif
             guard provider.supports(.searchSuggestions) else { return }
             do {
                 try await Task.sleep(for: .milliseconds(250))
@@ -527,11 +562,11 @@ struct SearchView: View {
                         .pageHeaderTopPadding(8)
                 }
                 #endif
-                if !searchKeywords.isEmpty {
+                if !displayedKeywords.isEmpty {
                     keywordChips
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("searchKeywordChips")
-                        .accessibilityLabel(searchText.isEmpty ? "热搜" : "搜索建议")
+                        .accessibilityLabel(keywordChipsLabel)
                 }
                 if !searchText.trimmingCharacters(in: .whitespaces).isEmpty {
                     tabPicker
@@ -563,10 +598,32 @@ struct SearchView: View {
     /// Shared scrolling gives the row room for a finger's contact radius on
     /// iPadOS 16; the minimum width and spacing keep one finger contact from
     /// also covering the neighbouring chip, which iOS 16 resolves as no tap.
+    /// Empty field: past searches on iOS, hot keywords elsewhere.
+    /// Typing: live suggestions.
+    private var displayedKeywords: [String] {
+        #if os(iOS)
+        if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return searchHistory
+        }
+        #endif
+        return searchKeywords
+    }
+
+    private var keywordChipsLabel: String {
+        guard searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return "搜索建议"
+        }
+        #if os(iOS)
+        return "搜索历史"
+        #else
+        return "热搜"
+        #endif
+    }
+
     private var keywordChips: some View {
         ScenePreservingScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
-                ForEach(searchKeywords, id: \.self) { keyword in
+                ForEach(displayedKeywords, id: \.self) { keyword in
                     Button { applyKeyword(keyword) } label: {
                         Text(keyword).frame(minWidth: 52)
                     }
@@ -581,6 +638,9 @@ struct SearchView: View {
     /// session can otherwise keep its own text and swallow the chip tap.
     private func applyKeyword(_ keyword: String) {
         searchFocused = false
+        #if os(iOS)
+        searchHistory = SearchHistoryStore.record(keyword)
+        #endif
         searchText = keyword
         model.setQuery(keyword)
     }
