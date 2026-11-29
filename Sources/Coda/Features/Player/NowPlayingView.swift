@@ -1028,31 +1028,43 @@ struct NowPlayingView: View {
     }
 
     /// Vinyl landscape: metadata and the three-line lyric preview above the
-    /// same playback controls as portrait.
+    /// same playback controls as portrait. While the controls are hidden,
+    /// the preview grows to six lines and the metadata block centers.
     private func vinylLandscapeColumn(width: CGFloat, metrics: ControlMetrics) -> some View {
         let controlsWidth = width + 16
-        return VStack(spacing: 0) {
-            NowPlayingTrackInfoRow(
-                onOpenDestination: openTrackDestination,
-                metadataOnly: true,
-                largeMetadata: true,
-                usesPortraitHeaderSizing: true,
-                subtitleFontOverride: .system(size: 15)
-            )
-            .frame(width: controlsWidth, alignment: .center)
-            .frame(minHeight: iPadMetadataHeight)
-            .fixedSize(horizontal: false, vertical: true)
-            PortraitLyricPreview()
-                .frame(width: controlsWidth, height: 80)
-                .padding(.top, 10)
-            Spacer(minLength: 0)
+        let collapsed = portraitControlsCollapsed
+        return ZStack(alignment: .bottom) {
+            VStack(spacing: 0) {
+                if collapsed {
+                    Spacer(minLength: 0)
+                }
+                NowPlayingTrackInfoRow(
+                    onOpenDestination: openTrackDestination,
+                    metadataOnly: true,
+                    largeMetadata: true,
+                    usesPortraitHeaderSizing: true,
+                    subtitleFontOverride: .system(size: 15)
+                )
+                .frame(width: controlsWidth, alignment: .center)
+                .frame(minHeight: iPadMetadataHeight)
+                .fixedSize(horizontal: false, vertical: true)
+                PortraitLyricPreview(lineCount: collapsed ? 6 : 3)
+                    .frame(width: controlsWidth, height: collapsed ? 162 : 80)
+                    .padding(.top, 10)
+                Spacer(minLength: 0)
+            }
+            .frame(maxHeight: .infinity)
             portraitPlaybackControls(width: controlsWidth, allowsArtwork: true, metrics: metrics)
                 .background {
                     GeometryReader { controls in
                         Color.clear.preference(key: PortraitControlsHeightKey.self, value: controls.size.height)
                     }
                 }
+                // Hidden controls must not swallow the tap that brings them back.
+                .allowsHitTesting(!portraitControlsCollapsed)
+                .accessibilityHidden(portraitControlsCollapsed)
         }
+        .animation(portraitInterfaceAnimation(duration: 0.34), value: portraitControlsCollapsed)
     }
 
     private func landscapeLyricsColumn(width: CGFloat, metrics: ControlMetrics) -> some View {
@@ -1517,6 +1529,7 @@ private struct ActiveKaraokeLyricText: View {
 private struct PortraitLyricPreview: View {
     @EnvironmentObject private var player: PlayerService
     @ObservedObject private var cursor = PlayerService.shared.lyricsCursor
+    var lineCount = 3
 
     var body: some View {
         VStack(spacing: 6) {
@@ -1524,8 +1537,9 @@ private struct PortraitLyricPreview: View {
                 let active = cursor.activeIndex
                     ?? lyrics.activeIndex(at: player.progress - player.lyricsTimeOffset)
                     ?? 0
-                let start = min(max(active - 1, 0), max(lyrics.lines.count - 3, 0))
-                ForEach(0..<3, id: \.self) { slot in
+                let start = min(max(active - (lineCount - 1) / 2, 0),
+                                max(lyrics.lines.count - lineCount, 0))
+                ForEach(0..<lineCount, id: \.self) { slot in
                     let index = start + slot
                     if index == active, index < lyrics.lines.count,
                        let words = lyrics.lines[index].words, !words.isEmpty {
@@ -1544,7 +1558,7 @@ private struct PortraitLyricPreview: View {
                     }
                 }
             } else {
-                Color.clear.frame(height: 80)
+                Color.clear.frame(height: CGFloat(lineCount) * 28 - 6)
             }
         }
         .multilineTextAlignment(.center)
