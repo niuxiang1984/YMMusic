@@ -239,48 +239,62 @@ var homeGreetingTitle: String {
 }
 
 #if os(iOS)
-/// Beans-style platform picker at the top of the iOS home: tapping a platform
-/// switches to it directly, signed in or as a guest, and the home reloads with
-/// that platform's content.
+/// Beans-style platform switcher at the top-left of the iOS home: the current
+/// platform's logo sits in a circle, tapping it opens the platform list, and
+/// picking one switches the home to that platform's content directly.
 struct HomePlatformSelector: View {
+    var onRefresh: (() -> Void)?
     @EnvironmentObject private var account: AccountStore
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        ScenePreservingScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Theme.Spacing.small) {
+        HStack(spacing: Theme.Spacing.control) {
+            Menu {
                 ForEach(MusicProvider.allCases) { provider in
-                    chip(provider)
+                    Button {
+                        Task { try? await MusicAccountManager.shared.selectProvider(provider) }
+                    } label: {
+                        Label {
+                            Text(provider.name)
+                        } icon: {
+                            Image(logoName(provider))
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 20, height: 20)
+                        }
+                        if account.provider == provider {
+                            Image(systemName: "checkmark")
+                        }
+                    }
                 }
-            }
-            .padding(.horizontal, Theme.Layout.contentInset)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("homePlatformSelector")
-    }
-
-    private func chip(_ provider: MusicProvider) -> some View {
-        let selected = account.provider == provider
-        return Button {
-            Task { try? await MusicAccountManager.shared.selectProvider(provider) }
-        } label: {
-            HStack(spacing: Theme.Spacing.tight) {
-                Image(logoName(provider))
+            } label: {
+                Image(logoName(account.provider))
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 18, height: 18)
-                    .accessibilityHidden(true)
-                Text(shortName(provider))
-                    .font(Theme.Typography.secondary.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
             }
-            .foregroundStyle(selected ? Color.white : Color.primary)
-            .padding(.horizontal, Theme.Spacing.control)
-            .frame(height: 36)
-            .background(selected ? Theme.accent : Color(uiColor: .secondarySystemBackground), in: Capsule())
+            .accessibilityLabel("切换平台，当前\(account.provider.name)")
+
+            Text(shortName(account.provider))
+                .font(Theme.Typography.sectionTitle.weight(.semibold))
+
+            Spacer()
+
+            if let onRefresh {
+                Button(action: onRefresh) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(width: 40, height: 40)
+                        .background(Color(uiColor: .secondarySystemBackground), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("刷新")
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(provider.name)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .padding(.horizontal, Theme.Layout.contentInset)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("homePlatformSelector")
     }
 
     private func shortName(_ provider: MusicProvider) -> String {
@@ -472,7 +486,13 @@ private struct StandardHomeView: View {
     private var loadedBody: some View {
         LazyVStack(alignment: .leading, spacing: HomeLayout.sectionSpacing) {
             #if os(iOS)
-            HomePlatformSelector()
+            HomePlatformSelector {
+                Task {
+                    async let reload: Void = model.reload()
+                    async let discoveryLoad: Void = discovery.load(force: true)
+                    _ = await (reload, discoveryLoad)
+                }
+            }
             #endif
             if showsDailySongRows {
                 dailySongRows.pageHeaderTopPadding(8)

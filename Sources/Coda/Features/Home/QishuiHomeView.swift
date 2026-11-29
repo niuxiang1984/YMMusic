@@ -27,7 +27,13 @@ struct QishuiHomeView: View {
         ScenePreservingScrollView {
             LazyVStack(alignment: .leading, spacing: HomeLayout.sectionSpacing) {
                 #if os(iOS)
-                HomePlatformSelector()
+                HomePlatformSelector {
+                    Task {
+                        async let chartsLoad: Void = charts.load()
+                        async let discoveryLoad: Void = discovery.load(force: true)
+                        _ = await (chartsLoad, discoveryLoad)
+                    }
+                }
                 #endif
                 listeningModes
                 HomeToplistsSection(model: charts, contentInset: layout.contentInset)
