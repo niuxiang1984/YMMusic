@@ -1,6 +1,9 @@
 import Combine
 import Foundation
 import MediaPlayer
+#if os(iOS)
+import UIKit
+#endif
 
 /// System Now Playing integration: media keys, Control Center, lock-screen metadata.
 @MainActor
@@ -18,6 +21,21 @@ final class NowPlayingManager {
         self.player = player
         playbackStateCancellables.removeAll()
         let center = MPRemoteCommandCenter.shared()
+
+        // The system only treats the app as the Now Playing app (lock-screen
+        // card taps open it) when remote commands are registered *and*
+        // enabled; make that explicit instead of relying on defaults.
+        center.playCommand.isEnabled = true
+        center.pauseCommand.isEnabled = true
+        center.togglePlayPauseCommand.isEnabled = true
+        center.nextTrackCommand.isEnabled = true
+        center.previousTrackCommand.isEnabled = true
+        center.changePlaybackPositionCommand.isEnabled = true
+        center.changeShuffleModeCommand.isEnabled = true
+        center.changeRepeatModeCommand.isEnabled = true
+        #if os(iOS)
+        UIApplication.shared.beginReceivingRemoteControlEvents()
+        #endif
 
         center.playCommand.addTarget { [weak player] _ in
             guard let player, player.hasCurrentTrack else { return .noActionableNowPlayingItem }
