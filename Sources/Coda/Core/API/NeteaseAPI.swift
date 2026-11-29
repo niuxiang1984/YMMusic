@@ -1167,6 +1167,82 @@ enum NeteaseAPI {
                                            songCount: nil, albumCount: nil, artistCount: nil, playlistCount: nil)
     }
 
+    /// Aggregate search across every provider that supports the requested
+    /// type. Results are interleaved round-robin and capped at `limit`;
+    /// `offset` is the aggregate offset, split across providers.
+    static func searchAllProviders(_ keywords: String, type: SearchType,
+                                   limit: Int = 30, offset: Int = 0) async throws -> SearchResult {
+        let feature: MusicServiceFeature
+        switch type {
+        case .songs: feature = .searchSongs
+        case .artists: feature = .searchArtists
+        case .albums: feature = .searchAlbums
+        case .playlists: feature = .searchPlaylists
+        }
+        let providers = MusicProvider.allCases.filter { $0.supports(feature) }
+        guard !providers.isEmpty else {
+            return SearchResult(songs: nil, albums: nil, artists: nil, playlists: nil,
+                                songCount: nil, albumCount: nil, artistCount: nil, playlistCount: nil)
+        }
+        let perProviderOffset = offset / providers.count
+        let results = await withTaskGroup(of: SearchResult?.self) { group in
+            for provider in providers {
+                group.addTask {
+                    do {
+                        if provider == .netease {
+                            if MusicProviderContext.shared.current == .netease {
+                                return try await search(keywords, type: type, limit: limit, offset: perProviderOffset)
+                            }
+                            let isolated = NeteaseClient(configuration: .ephemeral, persistsCookies: false)
+                            let data = try await isolated.eapi("/cloudsearch/pc",
+                                ["s": keywords, "type": type.rawValue,
+                                 "limit": limit, "offset": perProviderOffset, "total": true])
+                            return try isolated.decoded(SearchResponse.self, from: data).result
+                        }
+                        return try await PlatformMusicAPI.shared.search(keywords, type: type, limit: limit,
+                                                                       offset: perProviderOffset,
+                                                                       providerOverride: provider)
+                    } catch {
+                        return nil
+                    }
+                }
+            }
+            var collected: [SearchResult] = []
+            for await result in group {
+                if let result { collected.append(result) }
+            }
+            return collected
+        }
+        func interleaved<Item>(_ lists: [[Item]]) -> [Item] {
+            var merged: [Item] = []
+            var index = 0
+            while merged.count < limit {
+                var progressed = false
+                for list in lists where index < list.count {
+                    merged.append(list[index])
+                    progressed = true
+                    if merged.count >= limit { break }
+                }
+                if !progressed { break }
+                index += 1
+            }
+            return merged
+        }
+        func total(_ values: [Int?]) -> Int? {
+            let known = values.compactMap { $0 }
+            return known.isEmpty ? nil : known.reduce(0, +)
+        }
+        return SearchResult(
+            songs: type == .songs ? interleaved(results.map { $0.songs ?? [] }) : nil,
+            albums: type == .albums ? interleaved(results.map { $0.albums ?? [] }) : nil,
+            artists: type == .artists ? interleaved(results.map { $0.artists ?? [] }) : nil,
+            playlists: type == .playlists ? interleaved(results.map { $0.playlists ?? [] }) : nil,
+            songCount: type == .songs ? total(results.map(\.songCount)) : nil,
+            albumCount: type == .albums ? total(results.map(\.albumCount)) : nil,
+            artistCount: type == .artists ? total(results.map(\.artistCount)) : nil,
+            playlistCount: type == .playlists ? total(results.map(\.playlistCount)) : nil)
+    }
+
     struct SearchSuggestResponse: Decodable {
         struct Body: Decodable {
             let songs: [Track]?

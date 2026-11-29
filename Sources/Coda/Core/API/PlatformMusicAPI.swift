@@ -683,7 +683,9 @@ final class PlatformMusicAPI {
         }
         try MusicProviderContext.shared.check(ticket)
     }
-    func search(_ keyword: String, type: NeteaseAPI.SearchType, limit: Int, offset: Int) async throws -> NeteaseAPI.SearchResult {
+    func search(_ keyword: String, type: NeteaseAPI.SearchType, limit: Int, offset: Int,
+                providerOverride: MusicProvider? = nil) async throws -> NeteaseAPI.SearchResult {
+        let provider = providerOverride ?? self.provider
         let ticket = MusicProviderContext.shared.ticket
         if provider == .qishui {
             let page = try await QishuiMusicAPI.shared.search(keyword: keyword, type: type, limit: limit, offset: offset)

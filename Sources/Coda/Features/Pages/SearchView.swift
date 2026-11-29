@@ -13,6 +13,10 @@ final class SearchViewModel: ObservableObject {
     }
 
     static func supports(_ tab: Tab, provider: MusicProvider) -> Bool {
+        #if os(iOS)
+        // Aggregate search covers every provider, so every tab is available.
+        return true
+        #else
         switch tab {
         case .all: return true
         case .songs: return provider.supports(.searchSongs)
@@ -20,12 +24,19 @@ final class SearchViewModel: ObservableObject {
         case .albums: return provider.supports(.searchAlbums)
         case .playlists: return provider.supports(.searchPlaylists)
         }
+        #endif
     }
 
     private func searchSupported(_ keyword: String, _ type: NeteaseAPI.SearchType, _ limit: Int, _ offset: Int) async throws -> NeteaseAPI.SearchResult {
         let feature: MusicServiceFeature
         switch type { case .songs: feature = .searchSongs; case .artists: feature = .searchArtists; case .albums: feature = .searchAlbums; case .playlists: feature = .searchPlaylists }
-        guard MusicProviderContext.shared.current.supports(feature) else {
+        let supported: Bool
+        #if os(iOS)
+        supported = MusicProvider.allCases.contains(where: { $0.supports(feature) })
+        #else
+        supported = MusicProviderContext.shared.current.supports(feature)
+        #endif
+        guard supported else {
             return .init(songs: nil, albums: nil, artists: nil, playlists: nil, songCount: nil, albumCount: nil, artistCount: nil, playlistCount: nil)
         }
         return try await search(keyword, type, limit, offset)
@@ -67,9 +78,17 @@ final class SearchViewModel: ObservableObject {
     @Published private var cardErrors: [Tab: String] = [:]
     private let search: Loader
 
-    init(query: String, search: @escaping Loader = { try await NeteaseAPI.search($0, type: $1, limit: $2, offset: $3) }) {
+    init(query: String, search: Loader? = nil) {
         self.query = query
-        self.search = search
+        if let search {
+            self.search = search
+        } else {
+            #if os(iOS)
+            self.search = { try await NeteaseAPI.searchAllProviders($0, type: $1, limit: $2, offset: $3) }
+            #else
+            self.search = { try await NeteaseAPI.search($0, type: $1, limit: $2, offset: $3) }
+            #endif
+        }
     }
 
     func setQuery(_ newQuery: String) {
