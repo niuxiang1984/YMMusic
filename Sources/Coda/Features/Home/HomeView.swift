@@ -420,8 +420,18 @@ private struct StandardHomeView: View {
         return "\(accountKey ?? "\(account.provider.rawValue):guest"):\(account.likedTrackIDs.isEmpty)"
     }
 
+    /// QQ and NetEase homes lead with the charts and drop the
+    /// "根据歌曲为你推荐" section.
+    private var toplistsFirst: Bool {
+        #if os(iOS)
+        account.provider == .qq || account.provider == .netease
+        #else
+        false
+        #endif
+    }
+
     private func refreshRecommendations(force: Bool = false) async {
-        guard account.provider.supports(.personalizedSuggestions) else { return }
+        guard !toplistsFirst, account.provider.supports(.personalizedSuggestions) else { return }
         let context = HomeSongSuggestionsModel.Context.current(account)
         if force {
             await suggestions.load(context: context, currentTrack: player.currentTrack)
@@ -497,6 +507,9 @@ private struct StandardHomeView: View {
                 }
             }
             #endif
+            if toplistsFirst {
+                HomeToplistsSection(model: model, contentInset: phoneLayout.contentInset)
+            }
             if showsDailySongRows {
                 dailySongRows.pageHeaderTopPadding(8)
             } else if !account.isLoggedIn, account.provider.supports(.dailySongs), model.radarPlaylists.isEmpty {
@@ -517,11 +530,13 @@ private struct StandardHomeView: View {
                 }
             }
 
-            if account.provider.supports(.personalizedSuggestions) { HomeSongRecommendationLists(model: suggestions) }
+            if !toplistsFirst, account.provider.supports(.personalizedSuggestions) { HomeSongRecommendationLists(model: suggestions) }
 
             HomeDiscoverySections(model: discovery, songRows: true)
 
-            HomeToplistsSection(model: model, contentInset: phoneLayout.contentInset)
+            if !toplistsFirst {
+                HomeToplistsSection(model: model, contentInset: phoneLayout.contentInset)
+            }
 
             HomeDiscoverySections(model: discovery, songRows: false)
 
