@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import PhotosUI
+#endif
 
 #if os(iOS)
 // SPDX-License-Identifier: GPL-3.0-only
@@ -56,6 +59,7 @@ struct NowPlayingView: View {
     #if os(iOS)
     // Restore the last explicit lyric/artwork choice across presentations and launches.
     @AppStorage("player.singleColumnLyricsVisible") private var showsSingleColumnLyrics = true
+    @AppStorage("playerStyle") private var playerStyle = "vinyl"
     @State private var loadedArtwork = CachedImageState()
     @State private var loadedArtworkColors: ArtworkColors = .fallback
     @State private var portraitLyricsEntrancePresented = true
@@ -204,9 +208,19 @@ struct NowPlayingView: View {
     }
 
     private var backdrop: some View {
+        #if os(iOS)
+        if playerStyle == "vinyl" {
+            VinylBackgroundView(artwork: artworkImage)
+        } else {
+            NowPlayingFluidBackground(artwork: artworkImage, artworkKey: player.currentTrack?.album.picUrl,
+                                      colors: colors, playing: player.isPlaying)
+                .environment(\.colorScheme, backgroundColorScheme)
+        }
+        #else
         NowPlayingFluidBackground(artwork: artworkImage, artworkKey: player.currentTrack?.album.picUrl,
                                   colors: colors, playing: player.isPlaying)
             .environment(\.colorScheme, backgroundColorScheme)
+        #endif
     }
 
     #if os(iOS)
@@ -600,7 +614,14 @@ struct NowPlayingView: View {
             let frame = expanded ? portraitArtworkPageFrame : CGRect(x: headerLeading, y: 0, width: 72, height: 72)
             let pausedInset = expanded && !player.isPlaying ? frame.width * (1 - 0.74) / 2 : 0
             let displayedFrame = frame.insetBy(dx: pausedInset, dy: pausedInset)
-            NowPlayingPortraitArtwork(image: artworkImage, isArtworkPage: expanded, isPlaying: player.isPlaying)
+            Group {
+                if playerStyle == "vinyl", expanded {
+                    VinylArtworkView(image: artworkImage, isPlaying: player.isPlaying,
+                                     progressFraction: player.duration > 0 ? player.progress / player.duration : 0)
+                } else {
+                    NowPlayingPortraitArtwork(image: artworkImage, isArtworkPage: expanded, isPlaying: player.isPlaying)
+                }
+            }
                 .frame(width: displayedFrame.width, height: displayedFrame.height)
                 .position(x: displayedFrame.midX, y: displayedFrame.midY)
                 .animation(PortraitPageMotion.artwork(reduced: reducePlayerMotion), value: expanded)
@@ -1524,6 +1545,14 @@ struct NowPlayingTrackMoreMenu: View {
     var onOpenDestination: ((Destination) -> Void)? = nil
     @EnvironmentObject private var account: AccountStore
 
+    #if os(iOS)
+    @AppStorage("playerStyle") private var playerStyle = "vinyl"
+    @AppStorage("playerBackground") private var playerBackground = "artwork"
+    @AppStorage("playerBackgroundCustomVersion") private var playerBackgroundCustomVersion = 0
+    @State private var showsBackgroundPicker = false
+    @State private var backgroundPickerItem: PhotosPickerItem?
+    #endif
+
     #if os(macOS)
     @EnvironmentObject private var settings: SettingsManager
     @State private var showsMorePopover = false
@@ -1579,6 +1608,20 @@ struct NowPlayingTrackMoreMenu: View {
         .contentShape(Rectangle())
         .accessibilityLabel("更多操作")
         .accessibilityIdentifier(accessibilityID)
+        .photosPicker(isPresented: $showsBackgroundPicker, selection: $backgroundPickerItem, matching: .images)
+        .onChange(of: backgroundPickerItem) { item in
+            guard let item else { return }
+            Task {
+                guard let data = try? await item.loadTransferable(type: Data.self),
+                      let image = PlatformImage(data: data),
+                      let jpeg = image.jpegData(compressionQuality: 0.85),
+                      let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+                        .appendingPathComponent("player-background.jpg") else { return }
+                try? jpeg.write(to: url, options: .atomic)
+                playerBackground = "custom"
+                playerBackgroundCustomVersion += 1
+            }
+        }
         #endif
     }
 
@@ -1612,6 +1655,25 @@ struct NowPlayingTrackMoreMenu: View {
         #if os(iOS)
         Divider()
         SleepTimerMenu(player: player)
+        Menu {
+            Button { playerStyle = "vinyl" } label: {
+                Label("唱片", systemImage: playerStyle == "vinyl" ? "checkmark" : "opticaldisc")
+            }
+            Button { playerStyle = "classic" } label: {
+                Label("经典", systemImage: playerStyle == "classic" ? "checkmark" : "square")
+            }
+        } label: { Label("播放器样式", systemImage: "play.rectangle") }
+        Menu {
+            Button { playerBackground = "artwork" } label: {
+                Label("封面模糊", systemImage: playerBackground == "artwork" ? "checkmark" : "photo")
+            }
+            Button { showsBackgroundPicker = true } label: {
+                Label("自定义图片", systemImage: playerBackground == "custom" ? "checkmark" : "photo.on.rectangle")
+            }
+            Button { playerBackground = "theme" } label: {
+                Label("跟随主题", systemImage: playerBackground == "theme" ? "checkmark" : "circle.lefthalf.filled")
+            }
+        } label: { Label("背景", systemImage: "photo.artframe") }
         #endif
         Divider()
         if track.album.id != 0 {
