@@ -71,9 +71,12 @@ struct VinylArtworkView: View {
         let height = size * 0.76
         let width = height * 580 / 3280
         let anchor = UnitPoint(x: 284.0 / 580.0, y: 724.0 / 3280.0)
-        let pivotX = size * 0.917
-        let pivotY = size * 0.12
-        let angle: Double = isPlaying ? 16 + 14 * min(max(progressFraction, 0), 1) : 2
+        let pivotX = size * 1.0
+        let pivotY = size * 0.04
+        // 0° rests just off the disc edge; playing walks the needle from
+        // the outer groove (5°) to the inner groove (19°), stopping at
+        // the cover's edge.
+        let angle: Double = isPlaying ? 5 + 14 * min(max(progressFraction, 0), 1) : 0
         return Image("VinylTonearm")
             .resizable()
             .scaledToFit()
@@ -101,16 +104,22 @@ struct VinylBackgroundView: View {
                 Image(platformImage: custom)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .overlay(Color.black.opacity(0.25))
+                    .overlay(tintOverlay)
             } else if background != "theme", let artwork {
                 Image(platformImage: artwork)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .blur(radius: 60)
-                    .overlay(Color.black.opacity(0.2))
+                    .overlay(tintOverlay)
             }
         }
         .ignoresSafeArea()
+    }
+
+    /// Light mode brightens the artwork colors toward white; dark mode
+    /// keeps the current deeper tint.
+    private var tintOverlay: Color {
+        colorScheme == .dark ? Color.black.opacity(0.2) : Color.white.opacity(0.35)
     }
 
     private var customImage: PlatformImage? {

@@ -60,6 +60,7 @@ struct NowPlayingView: View {
     // Restore the last explicit lyric/artwork choice across presentations and launches.
     @AppStorage("player.singleColumnLyricsVisible") private var showsSingleColumnLyrics = true
     @AppStorage("playerStyle") private var playerStyle = "vinyl"
+    @AppStorage("customCoverVersion") private var customCoverVersion = 0
     @State private var loadedArtwork = CachedImageState()
     @State private var loadedArtworkColors: ArtworkColors = .fallback
     @State private var portraitLyricsEntrancePresented = true
@@ -195,9 +196,20 @@ struct NowPlayingView: View {
         #if os(macOS)
         artworkStore.artwork
         #else
-        loadedArtwork.image(for: currentArtworkURL)
+        customCoverImage ?? loadedArtwork.image(for: currentArtworkURL)
         #endif
     }
+
+    #if os(iOS)
+    private var customCoverImage: PlatformImage? {
+        _ = customCoverVersion
+        guard let trackID = player.currentTrack?.id,
+              let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+                .appendingPathComponent("custom-covers/\(trackID).jpg"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return PlatformImage(data: data)
+    }
+    #endif
 
     private var colors: ArtworkColors {
         #if os(macOS)
@@ -613,7 +625,7 @@ struct NowPlayingView: View {
     private func portraitSharedArtwork(expanded: Bool, headerLeading: CGFloat) -> some View {
         if portraitArtworkPageFrame.width > 0 {
             let frame = expanded ? portraitArtworkPageFrame : CGRect(x: headerLeading, y: 0, width: 72, height: 72)
-            let pausedInset = expanded && !player.isPlaying ? frame.width * (1 - 0.74) / 2 : 0
+            let pausedInset = playerStyle != "vinyl" && expanded && !player.isPlaying ? frame.width * (1 - 0.74) / 2 : 0
             let displayedFrame = frame.insetBy(dx: pausedInset, dy: pausedInset)
             Group {
                 if playerStyle == "vinyl", expanded {
@@ -1550,8 +1562,10 @@ struct NowPlayingTrackMoreMenu: View {
     @AppStorage("playerStyle") private var playerStyle = "vinyl"
     @AppStorage("playerBackground") private var playerBackground = "artwork"
     @AppStorage("playerBackgroundCustomVersion") private var playerBackgroundCustomVersion = 0
-    @State private var showsBackgroundPicker = false
-    @State private var backgroundPickerItem: PhotosPickerItem?
+    @AppStorage("customCoverVersion") private var customCoverVersion = 0
+    @State private var showsPhotoPicker = false
+    @State private var photoPickerPurpose = "background"
+    @State private var photoPickerItem: PhotosPickerItem?
     #endif
 
     #if os(macOS)
@@ -1609,18 +1623,25 @@ struct NowPlayingTrackMoreMenu: View {
         .contentShape(Rectangle())
         .accessibilityLabel("更多操作")
         .accessibilityIdentifier(accessibilityID)
-        .photosPicker(isPresented: $showsBackgroundPicker, selection: $backgroundPickerItem, matching: .images)
-        .onChange(of: backgroundPickerItem) { item in
+        .photosPicker(isPresented: $showsPhotoPicker, selection: $photoPickerItem, matching: .images)
+        .onChange(of: photoPickerItem) { item in
             guard let item else { return }
+            let purpose = photoPickerPurpose
             Task {
                 guard let data = try? await item.loadTransferable(type: Data.self),
                       let image = PlatformImage(data: data),
                       let jpeg = image.jpegData(compressionQuality: 0.85),
-                      let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
-                        .appendingPathComponent("player-background.jpg") else { return }
-                try? jpeg.write(to: url, options: .atomic)
-                playerBackground = "custom"
-                playerBackgroundCustomVersion += 1
+                      let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+                if purpose == "cover" {
+                    let directory = documents.appendingPathComponent("custom-covers", isDirectory: true)
+                    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                    try? jpeg.write(to: directory.appendingPathComponent("\(track.id).jpg"), options: .atomic)
+                    customCoverVersion += 1
+                } else {
+                    try? jpeg.write(to: documents.appendingPathComponent("player-background.jpg"), options: .atomic)
+                    playerBackground = "custom"
+                    playerBackgroundCustomVersion += 1
+                }
             }
         }
         #endif
@@ -1668,13 +1689,16 @@ struct NowPlayingTrackMoreMenu: View {
             Button { playerBackground = "artwork" } label: {
                 Label("封面模糊", systemImage: playerBackground == "artwork" ? "checkmark" : "photo")
             }
-            Button { showsBackgroundPicker = true } label: {
+            Button { photoPickerPurpose = "background"; showsPhotoPicker = true } label: {
                 Label("自定义图片", systemImage: playerBackground == "custom" ? "checkmark" : "photo.on.rectangle")
             }
             Button { playerBackground = "theme" } label: {
                 Label("跟随主题", systemImage: playerBackground == "theme" ? "checkmark" : "circle.lefthalf.filled")
             }
         } label: { Label("背景", systemImage: "photo.artframe") }
+        Button { photoPickerPurpose = "cover"; showsPhotoPicker = true } label: {
+            Label("自定义封面", systemImage: "photo.badge.plus")
+        }
         #endif
         Divider()
         if track.album.id != 0 {
