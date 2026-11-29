@@ -129,8 +129,8 @@ private struct WhiteFlowingLight: View {
             let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
             GeometryReader { geo in
                 ZStack {
-                    mist(t: t, size: geo.size, speed: 0.24, phase: 0.6, opacity: 0.13)
-                    mist(t: t, size: geo.size, speed: 0.19, phase: 3.4, opacity: 0.10)
+                    mist(t: t, size: geo.size, speed: 0.38, phase: 0.6, opacity: 0.22)
+                    mist(t: t, size: geo.size, speed: 0.30, phase: 3.4, opacity: 0.18)
                 }
             }
         }
@@ -150,7 +150,8 @@ private struct WhiteFlowingLight: View {
 }
 
 /// Background for the vinyl style: blurred artwork by default, a custom
-/// picture, or the theme's black/white when there is no artwork.
+/// picture, the theme's flowing-light backdrop when there is no artwork,
+/// or the theme's black/white when the user picks it.
 struct VinylBackgroundView: View {
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("playerBackground") private var background = "artwork"
@@ -165,6 +166,8 @@ struct VinylBackgroundView: View {
                 backdropImage(custom, blur: 0)
             } else if background != "theme", let artwork {
                 backdropImage(artwork, blur: 72)
+            } else if artwork == nil {
+                FlowingLightBackground()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
