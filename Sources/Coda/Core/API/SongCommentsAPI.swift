@@ -7,8 +7,8 @@ extension NeteaseAPI {
         if id < 0 {
             // A restored playback session may not be in the catalog yet;
             // re-register the current track's snapshot so its comments load.
-            if let track = PlayerService.shared.currentTrack, track.id == id {
-                PlatformMusicAPI.shared.restore(track)
+            if let track = await PlayerService.shared.currentTrack, track.id == id {
+                await PlatformMusicAPI.shared.restore(track)
             }
             return try await PlatformMusicAPI.shared.comments(id: id, sort: sort, offset: offset, limit: limit)
         }
