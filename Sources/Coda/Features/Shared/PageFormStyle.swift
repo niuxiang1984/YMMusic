@@ -27,11 +27,13 @@ extension View {
 }
 
 private struct PageFormRows: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
     func body(content: Content) -> some View {
         #if os(iOS)
         // Settings cards sit over the flowing-light backdrop: 80%
-        // transparent in both themes so the backdrop shows through.
-        content.listRowBackground(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.2))
+        // transparent in light mode, 60% in dark mode.
+        content.listRowBackground(Color(uiColor: .secondarySystemGroupedBackground).opacity(colorScheme == .dark ? 0.4 : 0.2))
         #else
         content
         #endif
