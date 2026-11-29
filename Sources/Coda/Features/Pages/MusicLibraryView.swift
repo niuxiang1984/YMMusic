@@ -257,6 +257,14 @@ private struct LocalPlaylistDetailView: View {
                             Label("播放全部", systemImage: "play.fill")
                         }
                         .disabled(playlist.tracks.isEmpty)
+                        Button {
+                            if !player.shuffleEnabled { player.toggleShuffle() }
+                            player.play(tracks: playlist.tracks, source: .none,
+                                        startAt: playlist.tracks.randomElement())
+                        } label: {
+                            Label("随机播放", systemImage: "shuffle")
+                        }
+                        .disabled(playlist.tracks.isEmpty)
                     }
                     if playlist.tracks.isEmpty {
                         Text("歌单还是空的，在收藏歌曲里点「…」添加到歌单。")
