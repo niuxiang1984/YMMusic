@@ -11,6 +11,11 @@ struct VinylArtworkView: View {
     let image: PlatformImage?
     let isPlaying: Bool
     let progressFraction: Double
+    /// Disc diameter as a fraction of the frame's shorter side.
+    var discScale: CGFloat = 0.80
+    /// Vertical center offset as a fraction of the shorter side;
+    /// landscape centers the disc and tonearm with 0.
+    var verticalOffset: CGFloat = 0.06
 
     @State private var accumulatedAngle: Double = 0
     @State private var playingSince: Date?
@@ -20,11 +25,11 @@ struct VinylArtworkView: View {
                                 paused: !isPlaying || reduceMotion)) { timeline in
             GeometryReader { geometry in
                 let size = min(geometry.size.width, geometry.size.height)
-                // The disc sits smaller and lower inside the frame so the
-                // tonearm's counterweight keeps headroom and is not clipped.
-                let discSize = size * 0.80
+                // Portrait sits the disc lower so the tonearm's
+                // counterweight keeps headroom; landscape centers it.
+                let discSize = size * discScale
                 let center = CGPoint(x: geometry.size.width / 2,
-                                     y: geometry.size.height / 2 + size * 0.06)
+                                     y: geometry.size.height / 2 + size * verticalOffset)
                 ZStack {
                     Ellipse()
                         .fill(Color.black.opacity(0.8))

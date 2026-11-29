@@ -982,7 +982,8 @@ struct NowPlayingView: View {
             VStack(spacing: 0) {
                 if isVinyl {
                     VinylArtworkView(image: artworkImage, isPlaying: player.isPlaying,
-                                     progressFraction: player.duration > 0 ? player.progress / player.duration : 0)
+                                     progressFraction: player.duration > 0 ? player.progress / player.duration : 0,
+                                     discScale: 0.87, verticalOffset: 0)
                         .frame(width: coverSize, height: coverSize)
                         .accessibilityIdentifier("landscapePlayerArtwork")
                 } else {
@@ -1043,13 +1044,14 @@ struct NowPlayingView: View {
                     metadataOnly: true,
                     largeMetadata: true,
                     usesPortraitHeaderSizing: true,
-                    subtitleFontOverride: .system(size: 15)
+                    titleFontOverride: .system(size: 30, weight: .semibold),
+                    subtitleFontOverride: .system(size: 22.5)
                 )
                 .frame(width: controlsWidth, alignment: .center)
                 .frame(minHeight: iPadMetadataHeight)
                 .fixedSize(horizontal: false, vertical: true)
-                PortraitLyricPreview(lineCount: collapsed ? 6 : 3)
-                    .frame(width: controlsWidth, height: collapsed ? 162 : 80)
+                PortraitLyricPreview(lineCount: collapsed ? 6 : 3, fontScale: 1.5)
+                    .frame(width: controlsWidth, height: collapsed ? 243 : 120)
                     .padding(.top, 10)
                 Spacer(minLength: 0)
             }
@@ -1530,6 +1532,7 @@ private struct PortraitLyricPreview: View {
     @EnvironmentObject private var player: PlayerService
     @ObservedObject private var cursor = PlayerService.shared.lyricsCursor
     var lineCount = 3
+    var fontScale: CGFloat = 1
 
     var body: some View {
         VStack(spacing: 6) {
@@ -1544,21 +1547,21 @@ private struct PortraitLyricPreview: View {
                     if index == active, index < lyrics.lines.count,
                        let words = lyrics.lines[index].words, !words.isEmpty {
                         ActiveKaraokeLyricText(line: lyrics.lines[index], words: words,
-                                               size: 17, weight: .semibold,
+                                               size: 17 * fontScale, weight: .semibold,
                                                alignment: .center)
-                            .frame(maxWidth: .infinity, minHeight: 22)
+                            .frame(maxWidth: .infinity, minHeight: 22 * fontScale)
                     } else {
                         Text(index < lyrics.lines.count ? lyrics.lines[index].text : " ")
-                            .font(.system(size: index == active ? 17 : 15,
+                            .font(.system(size: (index == active ? 17 : 15) * fontScale,
                                           weight: index == active ? .semibold : .regular))
                             .foregroundStyle(.white.opacity(index == active ? 1 : 0.55))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
-                            .frame(maxWidth: .infinity, minHeight: 22)
+                            .frame(maxWidth: .infinity, minHeight: 22 * fontScale)
                     }
                 }
             } else {
-                Color.clear.frame(height: CGFloat(lineCount) * 28 - 6)
+                Color.clear.frame(height: (CGFloat(lineCount) * 28 - 6) * fontScale)
             }
         }
         .multilineTextAlignment(.center)
@@ -1584,11 +1587,13 @@ private struct NowPlayingTrackInfoRow: View {
     var metadataWidth: CGFloat? = nil
     /// Vinyl mode sets the artist line to the lyric preview's size.
     var subtitleFontOverride: Font? = nil
+    var titleFontOverride: Font? = nil
     /// Split player: metadata text follows the cover scale (Dynamic Type included).
     var metadataScale: CGFloat? = nil
     var onAddToPlaylist: (() -> Void)? = nil
 
     private var titleFont: Font {
+        if let titleFontOverride { return titleFontOverride }
         if let metadataScale { return .system(size: 17 * metadataScale, weight: .semibold) }
         return usesPortraitHeaderSizing ? .title3.weight(.semibold) : (largeMetadata ? Theme.Typography.cardTitle : Theme.Typography.trackTitle)
     }
