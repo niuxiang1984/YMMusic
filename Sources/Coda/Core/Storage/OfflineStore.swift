@@ -292,6 +292,9 @@ actor OfflineStore {
     private func preparedDatabase() throws -> OfflineAudioDatabase {
         if let database { return database }
         try makeDirectory(directory)
+        #if os(iOS)
+        try makeDirectory(downloadsDirectory)
+        #endif
         let db = try OfflineAudioDatabase(url: directory.appendingPathComponent("index.sqlite"))
         // Recover interrupted verifications and discard deletion tombstones.
         for var record in try db.allRecords() {
@@ -301,7 +304,8 @@ actor OfflineStore {
                 try db.remove(id: record.id)
             case .verifying:
                 let final = audioURL(record)
-                let candidate = FileManager.default.fileExists(atPath: final.path) ? final : stagingURL(record)
+                let candidate = [final, legacyAudioURL(record), stagingURL(record)]
+                    .first { FileManager.default.fileExists(atPath: $0.path) } ?? stagingURL(record)
                 do {
                     try OfflineAudioValidator.validate(url: candidate, descriptor: record.descriptor)
                     if candidate != final { try FileManager.default.moveItem(at: candidate, to: final) }
@@ -325,7 +329,9 @@ actor OfflineStore {
                     record.state = .missing
                     try db.save(record)
                 }
-            case .complete, .missing:
+            case .complete:
+                migrateLegacyAudioFile(record)
+            case .missing:
                 break
             }
         }
@@ -344,9 +350,48 @@ actor OfflineStore {
             guard id.count == 64, id.allSatisfy({ $0.isASCII && $0.isHexDigit }), try database.record(id: id) == nil else { continue }
             try FileManager.default.removeItem(at: url)
         }
+        #if os(iOS)
+        if let downloads = try? FileManager.default.contentsOfDirectory(at: downloadsDirectory, includingPropertiesForKeys: [.isRegularFileKey]) {
+            for url in downloads {
+                let id = url.deletingPathExtension().lastPathComponent
+                guard id.count == 64, id.allSatisfy({ $0.isASCII && $0.isHexDigit }),
+                      (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
+                      try database.record(id: id) == nil else { continue }
+                try FileManager.default.removeItem(at: url)
+            }
+        }
+        #endif
+    }
+
+    #if os(iOS)
+    /// Downloaded songs live in Documents/Downloads on iOS so they show up
+    /// in the Files app under Yimi Music; the index and staging stay hidden.
+    private var downloadsDirectory: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Downloads", isDirectory: true)
+    }
+    #endif
+
+    /// Builds before the Downloads folder kept audio under the store.
+    private func migrateLegacyAudioFile(_ record: OfflineAudioRecord) {
+        #if os(iOS)
+        let final = audioURL(record)
+        let legacy = legacyAudioURL(record)
+        guard !FileManager.default.fileExists(atPath: final.path),
+              FileManager.default.fileExists(atPath: legacy.path) else { return }
+        try? FileManager.default.moveItem(at: legacy, to: final)
+        #endif
     }
 
     private func audioURL(_ record: OfflineAudioRecord) -> URL {
+        #if os(iOS)
+        return downloadsDirectory.appendingPathComponent("\(record.id).\(record.descriptor.identity.format.rawValue)")
+        #else
+        return legacyAudioURL(record)
+        #endif
+    }
+
+    private func legacyAudioURL(_ record: OfflineAudioRecord) -> URL {
         directory.appendingPathComponent(record.descriptor.identity.scopeDirectory)
             .appendingPathComponent("audio/\(record.id).\(record.descriptor.identity.format.rawValue)")
     }
@@ -357,7 +402,7 @@ actor OfflineStore {
     }
 
     private func removeFiles(_ record: OfflineAudioRecord) throws {
-        for url in [stagingURL(record), audioURL(record)] where FileManager.default.fileExists(atPath: url.path) {
+        for url in [stagingURL(record), audioURL(record), legacyAudioURL(record)] where FileManager.default.fileExists(atPath: url.path) {
             try FileManager.default.removeItem(at: url)
         }
     }

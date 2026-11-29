@@ -12,6 +12,16 @@ struct YimiMusicIOSApp: App {
 }
 
 final class DownloadAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        // The Downloads folder in Files (On My iPhone > Yimi Music) exists
+        // from the first launch, before anything is downloaded.
+        if let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            try? FileManager.default.createDirectory(at: documents.appendingPathComponent("Downloads", isDirectory: true),
+                                                     withIntermediateDirectories: true)
+        }
+        return true
+    }
+
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
                      completionHandler: @escaping () -> Void) {
         OfflineDownloadEvents.handleBackgroundSession(identifier: identifier, completion: completionHandler)
