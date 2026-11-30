@@ -1889,9 +1889,10 @@ struct NowPlayingTrackMoreMenu: View {
     }
 
     private var morePanelHeight: CGFloat {
-        // Every panel keeps the root panel's height so the popover frame
-        // never shifts when a second-level panel opens.
-        540
+        // Every panel keeps the same height so the popover frame never
+        // shifts when a second-level panel opens, but the height is capped
+        // to the screen so the popover never runs off the top in landscape.
+        min(540, max(260, UIScreen.main.bounds.height - 64))
     }
 
     @ViewBuilder
@@ -2359,7 +2360,10 @@ struct NowPlayingTrackMoreMenu: View {
 
     #if os(iOS)
     private var lyricsTimingButtons: some View {
-        ControlGroup {
+        // Custom row instead of ControlGroup: in the popover panel the
+        // ControlGroup drops the text under the icons, hiding the
+        // -0.2s / +0.2s markers.
+        HStack(spacing: 8) {
             Button {
                 player.adjustLyricsTiming(by: -2)
             } label: {
@@ -2381,21 +2385,24 @@ struct NowPlayingTrackMoreMenu: View {
             }
             .accessibilityLabel("歌词慢了，提前零点二秒")
         }
+        .buttonStyle(.plain)
         .disabled(player.lyrics?.isEmpty != false || player.currentTrack?.id != track.id)
     }
 
     private func lyricsTimingLabel(_ title: String, image: String) -> some View {
-        Label {
-            Text(title)
-                .font(.system(size: 12))
-        } icon: {
+        VStack(spacing: 3) {
             Image(image)
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
                 .frame(width: 20, height: 20)
                 .foregroundStyle(.white)
+            Text(title)
+                .font(.system(size: 11))
+                .foregroundStyle(.white)
         }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
     }
     #endif
 
