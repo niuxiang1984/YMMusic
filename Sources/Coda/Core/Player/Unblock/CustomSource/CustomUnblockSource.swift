@@ -10,8 +10,10 @@ struct CustomUnblockSource: UnblockSource {
 
     /// Platforms Yimi Music can supply a song ID for, in fallback order.
     static let searchablePlatforms = ["wy", "tx", "kg"]
-    /// LX quality tokens from lowest to highest.
-    static let tokenOrder = ["128k", "320k", "flac", "flac24bit"]
+    /// LX quality tokens from lowest to highest. Some scripts declare
+    /// hires/master above flac24bit; ranking them keeps "always highest"
+    /// from stopping at flac when the script offers more.
+    static let tokenOrder = ["128k", "320k", "flac", "flac24bit", "hires", "master"]
     /// Streams below this are previews or placeholders, not the track.
     static let minimumBitrate: Double = 96_000
 
@@ -41,7 +43,8 @@ struct CustomUnblockSource: UnblockSource {
             for platform in Self.platforms(for: query.origin, declared: capabilities) {
                 try Task.checkCancellation()
                 do {
-                    guard let info = try await Self.musicInfo(platform: platform, query: query) else { continue }
+                    guard let info = try await Self.musicInfo(platform: platform, query: query,
+                                                              declared: capabilities[platform] ?? []) else { continue }
                     let token = Self.token(for: quality, declared: capabilities[platform] ?? [])
                     let address = try await runtime.musicURL(platform: platform, quality: token, musicInfo: info)
                     if let stream = await Self.stream(address, durationMS: query.durationMS) {
@@ -113,7 +116,8 @@ struct CustomUnblockSource: UnblockSource {
         case .standard: wanted = "128k"
         case .higher, .exhigh: wanted = "320k"
         case .lossless: wanted = "flac"
-        case .hires, .jyeffect, .sky, .jymaster: wanted = "flac24bit"
+        case .hires: wanted = "hires"
+        case .jyeffect, .sky, .jymaster: wanted = "master"
         }
         let known = tokenOrder.filter(declared.contains)
         guard !known.isEmpty, let limit = tokenOrder.firstIndex(of: wanted) else { return wanted }
@@ -123,7 +127,7 @@ struct CustomUnblockSource: UnblockSource {
     // MARK: - Song IDs
 
     /// The LX `musicInfo` for one platform, or nil when Yimi Music cannot find the song there.
-    static func musicInfo(platform: String, query: UnblockQuery) async throws -> [String: Any]? {
+    static func musicInfo(platform: String, query: UnblockQuery, declared: [String] = []) async throws -> [String: Any]? {
         var info: [String: Any] = [
             "name": query.title,
             "singer": query.artists.joined(separator: "、"),
@@ -175,7 +179,35 @@ struct CustomUnblockSource: UnblockSource {
         default:
             return nil
         }
+        // LX scripts read the available tiers from types/_types and many
+        // downgrade when they are empty, so declare every tier the script
+        // itself offers, with per-tier hashes where the platform has them.
+        let tokens = tokenOrder.filter(declared.contains)
+        if !tokens.isEmpty {
+            info["types"] = tokens.map { ["type": $0, "size": ""] as [String: Any] }
+            var types: [String: Any] = [:]
+            for token in tokens {
+                var entry: [String: Any] = ["size": ""]
+                if platform == "kg", let hash = kgHash(for: token, query: query, info: info) {
+                    entry["hash"] = hash
+                }
+                types[token] = entry
+            }
+            info["_types"] = types
+        }
         return info
+    }
+
+    private static func kgHash(for token: String, query: UnblockQuery, info: [String: Any]) -> String? {
+        let hashes = query.kugouQualityHashes ?? [:]
+        let hash: String? = switch token {
+        case "128k": hashes["standard"] ?? query.kugouHash
+        case "320k": hashes["exhigh"] ?? hashes["higher"]
+        case "flac": hashes["lossless"]
+        case "flac24bit", "hires", "master": hashes["hires"] ?? hashes["lossless"]
+        default: nil
+        }
+        return (hash ?? (info["hash"] as? String))?.uppercased()
     }
 
     private static func interval(_ durationMS: Int) -> String {

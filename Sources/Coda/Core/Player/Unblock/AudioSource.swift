@@ -78,6 +78,7 @@ struct UnblockQuery: Sendable, Hashable {
     var qqMediaMid: String? = nil
     var kugouHash: String? = nil
     var kugouAlbumAudioID: String? = nil
+    var kugouQualityHashes: [String: String]? = nil
 
     init(track: Track) {
         let platform = track.platformSong.map { MusicProvider(rawValue: $0.source.rawValue) ?? .netease } ?? .netease
@@ -93,6 +94,7 @@ struct UnblockQuery: Sendable, Hashable {
             qqMediaMid = song.qqMediaMid
             kugouHash = song.kugouHash
             kugouAlbumAudioID = song.kugouAlbumAudioId
+            kugouQualityHashes = song.kugouQualityHashes
         }
     }
 
