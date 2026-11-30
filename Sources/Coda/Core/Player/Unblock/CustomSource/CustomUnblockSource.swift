@@ -265,10 +265,11 @@ struct CustomUnblockSource: UnblockSource {
         // plausible bitrate over the full track length, so check the actual
         // duration too: from the FLAC header when present, else the asset.
         if seconds > 0 {
-            if let flacSeconds = flacDurationSeconds(header: probe.header), flacSeconds < seconds * 0.9 {
-                return nil
-            }
-            if let assetSeconds = await assetDurationSeconds(url), assetSeconds < seconds * 0.9 {
+            if let flacSeconds = flacDurationSeconds(header: probe.header) {
+                // The header already proves the real duration; loading the
+                // asset again only delays the first sound.
+                if flacSeconds < seconds * 0.9 { return nil }
+            } else if let assetSeconds = await assetDurationSeconds(url), assetSeconds < seconds * 0.9 {
                 return nil
             }
         }
@@ -301,7 +302,7 @@ struct CustomUnblockSource: UnblockSource {
         let loaded = try? await withThrowingTaskGroup(of: CMTime.self) { group in
             group.addTask { try await asset.load(.duration) }
             group.addTask {
-                try await Task.sleep(nanoseconds: 4_000_000_000)
+                try await Task.sleep(nanoseconds: 1_200_000_000)
                 throw CancellationError()
             }
             guard let duration = try await group.next() else { throw CancellationError() }
