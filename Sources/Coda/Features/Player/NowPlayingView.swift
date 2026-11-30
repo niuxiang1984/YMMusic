@@ -1044,8 +1044,8 @@ struct NowPlayingView: View {
                     metadataOnly: true,
                     largeMetadata: true,
                     usesPortraitHeaderSizing: true,
-                    titleFontOverride: .system(size: 30, weight: .semibold),
-                    subtitleFontOverride: .system(size: 22.5)
+                    subtitleFontOverride: .system(size: 22.5),
+                    titleFontOverride: .system(size: 30, weight: .semibold)
                 )
                 .frame(width: controlsWidth, alignment: .center)
                 .frame(minHeight: iPadMetadataHeight)
