@@ -70,7 +70,7 @@ struct MusicAccountsSection: View {
                     Image(systemName: "play.circle")
                         .symbolRenderingMode(.monochrome)
                         .foregroundStyle(Theme.accent)
-                    Text("启动时自动播放上次歌曲")
+                    Text("启动时自动播放上次歌曲").foregroundStyle(Theme.accent)
                 }
             }
             .tint(Theme.accent)
