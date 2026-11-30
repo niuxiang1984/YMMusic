@@ -129,8 +129,6 @@ final class PlayerService: ObservableObject {
     var showsPlaybackLoading: Bool {
         isLoadingQishuiFeed || fmLoadID != nil
             || (isPlaying && (trackResolution?.generation == resolveGeneration || isBuffering))
-    private var prematureEndTrackID: Int?
-    private var prematureEndRetries = 0
     }
     @Published private var trackResolution: (generation: Int, task: Task<Void, Never>)?
     private var qishuiPrefetch: (trackID: String, quality: AudioQuality, task: Task<Void, Never>)?
@@ -242,6 +240,8 @@ final class PlayerService: ObservableObject {
     private var audioCacheLease: UUID?
     private var engineInstallationID = UUID()
     private var resolveGeneration = 0
+    private var prematureEndTrackID: Int?
+    private var prematureEndRetries = 0
     private var lyricsLoad: (trackID: Int, generation: Int, requestID: UUID, task: Task<Void, Never>)?
     private var consecutiveFailures = 0
     private var attemptedUnblockSources: Set<AudioSourceID> = []
