@@ -92,6 +92,8 @@ private final class SpinningCoverView: UIView {
     private let imageView = UIImageView()
     private let backgroundLayer = CAShapeLayer()
     private let ringLayer = CAShapeLayer()
+    private let topTextLabel = UILabel()
+    private let bottomTextLabel = UILabel()
     private var hasArtwork = false
     private var placeholderSide: CGFloat = 0
 
@@ -102,6 +104,15 @@ private final class SpinningCoverView: UIView {
         imageView.contentMode = .scaleAspectFill
         imageView.clipsToBounds = true
         addSubview(imageView)
+        // The etched disc text lives in this rotating view, under the
+        // artwork, so it turns with the cover and stays hidden when a
+        // real cover is showing.
+        for label in [topTextLabel, bottomTextLabel] {
+            label.text = "Yimi Music"
+            label.textAlignment = .center
+            label.textColor = UIColor.white.withAlphaComponent(0.38)
+            insertSubview(label, belowSubview: imageView)
+        }
         ringLayer.fillColor = UIColor.clear.cgColor
         ringLayer.strokeColor = UIColor.white.withAlphaComponent(0.24).cgColor
         layer.addSublayer(ringLayer)
@@ -119,6 +130,17 @@ private final class SpinningCoverView: UIView {
         let padding = max(3, discSize * 0.03)
         ringLayer.lineWidth = max(1, discSize * 0.002)
         ringLayer.path = UIBezierPath(ovalIn: bounds.insetBy(dx: padding, dy: padding)).cgPath
+        let topFontSize = discSize * 11 / 976
+        let bottomFontSize = discSize * 10 / 976
+        topTextLabel.font = .systemFont(ofSize: topFontSize)
+        bottomTextLabel.font = .systemFont(ofSize: bottomFontSize)
+        let textWidth = discSize * 0.22
+        topTextLabel.frame = CGRect(x: (diameter - textWidth) / 2,
+                                    y: diameter / 2 - discSize * 228 / 976 - topFontSize * 0.75,
+                                    width: textWidth, height: topFontSize * 1.5)
+        bottomTextLabel.frame = CGRect(x: (diameter - textWidth) / 2,
+                                       y: diameter / 2 + discSize * 224 / 976 - bottomFontSize * 0.75,
+                                       width: textWidth, height: bottomFontSize * 1.5)
         if hasArtwork {
             imageView.frame = bounds
             imageView.contentMode = .scaleAspectFill
