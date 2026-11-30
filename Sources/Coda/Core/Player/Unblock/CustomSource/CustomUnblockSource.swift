@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 /// The user's imported custom sources, as one unblock source. Each enabled
@@ -199,6 +200,17 @@ struct CustomUnblockSource: UnblockSource {
         guard let url = URL(string: address) else { return nil }
         guard let probe = await probe(url) else { return UnblockStream(url: url, quality: nil) }
         let seconds = Double(durationMS) / 1000
+        // A short high-bitrate preview (e.g. 30 s of FLAC) still reads as a
+        // plausible bitrate over the full track length, so check the actual
+        // duration too: from the FLAC header when present, else the asset.
+        if seconds > 0 {
+            if let flacSeconds = flacDurationSeconds(header: probe.header), flacSeconds < seconds * 0.9 {
+                return nil
+            }
+            if let assetSeconds = await assetDurationSeconds(url), assetSeconds < seconds * 0.9 {
+                return nil
+            }
+        }
         let bitrate = AudioQualityOption.estimatedBitrate(byteCount: probe.byteCount, durationSeconds: seconds)
         if let bitrate, bitrate < minimumBitrate { return nil }
         let served = AudioQualityCheck.flacTier(header: probe.header)
@@ -208,6 +220,36 @@ struct CustomUnblockSource: UnblockSource {
                                             byteCount: probe.byteCount, durationSeconds: seconds)
         }
         return UnblockStream(url: url, quality: served, bitrate: bitrate.map { Int($0) }, title: title)
+    }
+
+    /// Duration from a FLAC STREAMINFO block (total samples / sample rate).
+    private static func flacDurationSeconds(header: Data) -> Double? {
+        let bytes = Array(header.prefix(42))
+        guard bytes.count == 42, bytes.prefix(4).elementsEqual("fLaC".utf8),
+              bytes[4] & 0x7f == 0, bytes[5] == 0, bytes[6] == 0, bytes[7] == 34 else { return nil }
+        let info = bytes[18..<26].reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
+        let sampleRate = Double(info >> 44)
+        let totalSamples = Double(info & 0xF_FFFF_FFFF)
+        guard sampleRate > 0, totalSamples > 0 else { return nil }
+        return totalSamples / sampleRate
+    }
+
+    /// The asset's own duration, when it can be read quickly.
+    private static func assetDurationSeconds(_ url: URL) async -> Double? {
+        let asset = AVURLAsset(url: url)
+        let loaded = try? await withThrowingTaskGroup(of: CMTime.self) { group in
+            group.addTask { try await asset.load(.duration) }
+            group.addTask {
+                try await Task.sleep(nanoseconds: 4_000_000_000)
+                throw CancellationError()
+            }
+            guard let duration = try await group.next() else { throw CancellationError() }
+            group.cancelAll()
+            return duration
+        }
+        guard let loaded, loaded.isNumeric else { return nil }
+        let seconds = CMTimeGetSeconds(loaded)
+        return seconds.isFinite && seconds > 0 ? seconds : nil
     }
 
     private struct Probe {
