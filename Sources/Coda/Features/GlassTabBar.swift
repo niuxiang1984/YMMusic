@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum IOSTab: Hashable {
-    case home, search, musicLibrary, library
+    case home, search, musicLibrary, downloads, library
 }
 
 extension IOSTab {
@@ -10,6 +10,7 @@ extension IOSTab {
         .init(tab: .home, title: "推荐", icon: "house"),
         .init(tab: .search, title: "探索", icon: "magnifyingglass"),
         .init(tab: .musicLibrary, title: "音乐库", icon: "music.note.square.stack"),
+        .init(tab: .downloads, title: "下载", icon: "arrow.down.circle"),
         .init(tab: .library, title: "设置", icon: "gearshape"),
     ]
 }

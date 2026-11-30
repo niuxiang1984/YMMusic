@@ -27,7 +27,7 @@ struct DownloadedMusicView: View {
     private var pendingCount: Int { downloads.pendingJobs.count }
 
     var body: some View {
-        let displayed = trackLayout.usesPanel ? sort.tracks(tracks, matching: filter) : tracks
+        let displayed = sort.tracks(tracks, matching: filter)
         let visible = !downloads.isReady && downloads.errorMessage == nil ? [] : displayed
         TrackListScrollView(trackIDs: visible.map(\.id), spacing: Theme.Spacing.component) {
             VStack(alignment: .leading, spacing: Theme.Spacing.component) {
@@ -54,9 +54,15 @@ struct DownloadedMusicView: View {
                     EmptyStateView(icon: "exclamationmark.triangle", title: "无法读取下载", subtitle: LocalizedStringKey(error))
                         .frame(minHeight: 300)
                 } else if displayed.isEmpty {
-                    EmptyStateView(icon: "arrow.down.circle", title: "还没有下载歌曲",
-                                   subtitle: "在歌曲菜单或歌单页面选择下载，即可离线收听")
-                        .frame(minHeight: 300)
+                    if tracks.isEmpty {
+                        EmptyStateView(icon: "arrow.down.circle", title: "下载目录目前是空的",
+                                       subtitle: "在播放页面点击下载喜欢的歌曲")
+                            .frame(minHeight: 300)
+                    } else {
+                        EmptyStateView(icon: "magnifyingglass", title: "未找到匹配歌曲",
+                                       subtitle: "试试搜索歌曲名或歌手名")
+                            .frame(minHeight: 300)
+                    }
                 }
             }
         } rows: { layout in
@@ -157,6 +163,38 @@ struct DownloadedMusicView: View {
     }
 
     private func header(tracks: [Track]) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+            headerRow(tracks: tracks)
+            HStack(spacing: Theme.Spacing.small) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                    TextField("搜索歌曲/歌手", text: $filter)
+                        .textFieldStyle(.plain)
+                        .autocorrectionDisabled()
+                }
+                .padding(.horizontal, Theme.Spacing.small)
+                .padding(.vertical, 8)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+                Menu {
+                    Picker("排序", selection: $sort) {
+                        ForEach(MusicLibrarySort.allCases, id: \.self) { option in
+                            Text(option.rawValue).tag(option)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .padding(8)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+                }
+                .accessibilityLabel("排序")
+            }
+        }
+        .padding(.horizontal, Theme.Layout.contentInset)
+        .pageHeaderTopPadding(Theme.Spacing.control)
+    }
+
+    private func headerRow(tracks: [Track]) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Theme.Spacing.small) {
                 songCount(tracks: tracks)
@@ -175,8 +213,6 @@ struct DownloadedMusicView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, Theme.Layout.contentInset)
-        .pageHeaderTopPadding(Theme.Spacing.control)
     }
 
     private func songCount(tracks: [Track]) -> some View {
