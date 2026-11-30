@@ -4,7 +4,7 @@ import Foundation
 import Security
 
 enum MusicProvider: String, Codable, CaseIterable, Identifiable {
-    case netease, qq, kugou, qishui, bodian, kuwo, migu
+    case netease, qq, kugou, kuwo, qishui, bodian, migu
     var id: String { rawValue }
     var supportsFavoriteChanges: Bool { supports(.favoriteChanges) }
     var supportsDownloads: Bool { supports(.downloads) }
