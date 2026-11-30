@@ -62,7 +62,7 @@ enum MiguMusicAPI {
         let data = try await request(components.url!)
         let items = ((data["songResultData"] as? [String: Any])?["result"] as? [[String: Any]])
             ?? ((data["data"] as? [String: Any])?["result"] as? [[String: Any]]) ?? []
-        return items.compactMap(song(from:))
+        return Array(items.compactMap(song(from:)).prefix(limit))
     }
 
     private static func column(_ boardID: Int) async throws -> [String: Any] {

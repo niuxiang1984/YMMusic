@@ -12,20 +12,31 @@ enum KuwoMusicAPI {
         request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15", forHTTPHeaderField: "User-Agent")
         request.setValue("https://www.kuwo.cn/", forHTTPHeaderField: "Referer")
         let (data, _) = try await URLSession.shared.data(for: request)
-        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            return object
+        }
+        // Kuwo's search endpoint answers with single-quoted JSON-like text.
+        guard let text = String(data: data, encoding: .utf8),
+              let object = LooseJSON.parse(text) as? [String: Any] else {
             throw MusicProviderError.unsupported
         }
         return object
+    }
+
+    private static func clean(_ value: String) -> String {
+        value.replacingOccurrences(of: "&nbsp;", with: " ")
+            .replacingOccurrences(of: "&amp;", with: "&")
+            .trimmingCharacters(in: .whitespaces)
     }
 
     private static func song(from item: [String: Any]) -> ProviderSong? {
         let ridText = (item["MUSICRID"] as? String) ?? (item["id"] as? String) ?? ""
         let rid = Int(ridText.replacingOccurrences(of: "MUSIC_", with: "")) ?? (item["id"] as? Int) ?? 0
         guard rid > 0 else { return nil }
-        let name = (item["SONGNAME"] as? String) ?? (item["name"] as? String) ?? ""
+        let name = clean((item["SONGNAME"] as? String) ?? (item["name"] as? String) ?? "")
         guard !name.isEmpty else { return nil }
-        let artist = (item["ARTIST"] as? String) ?? (item["artist"] as? String) ?? ""
-        let album = (item["ALBUM"] as? String) ?? (item["album"] as? String) ?? ""
+        let artist = clean((item["ARTIST"] as? String) ?? (item["artist"] as? String) ?? "")
+        let album = clean((item["ALBUM"] as? String) ?? (item["album"] as? String) ?? "")
         let duration = Double((item["DURATION"] as? String) ?? "") ?? (item["duration"] as? Double) ?? 0
         let pic = (item["pic"] as? String) ?? (item["web_albumpic_short"] as? String) ?? ""
         let cover = pic.hasPrefix("http") ? URL(string: pic) : nil
@@ -88,5 +99,92 @@ enum KuwoMusicAPI {
             let minutes = Int(time) / 60, seconds = time - Double(minutes * 60)
             return String(format: "[%02d:%05.2f]%@", minutes, seconds, text)
         }.joined(separator: "\n")
+    }
+}
+
+
+/// Minimal parser for Kuwo's single-quoted JSON-like responses.
+private enum LooseJSON {
+    static func parse(_ text: String) -> Any? {
+        var parser = Parser(chars: Array(text))
+        return parser.value()
+    }
+
+    private struct Parser {
+        let chars: [Character]
+        var index = 0
+
+        mutating func value() -> Any? {
+            skipWhitespace()
+            guard index < chars.count else { return nil }
+            switch chars[index] {
+            case "{": return object()
+            case "[": return array()
+            case "'", "\"": return string()
+            default: return literal()
+            }
+        }
+
+        mutating func object() -> [String: Any] {
+            var result: [String: Any] = [:]
+            index += 1
+            while index < chars.count {
+                skipWhitespace()
+                if chars[index] == "}" { index += 1; break }
+                guard let key = string() else { break }
+                skipWhitespace()
+                if index < chars.count, chars[index] == ":" { index += 1 }
+                result[key] = value() ?? ""
+                skipWhitespace()
+                if index < chars.count, chars[index] == "," { index += 1 }
+            }
+            return result
+        }
+
+        mutating func array() -> [Any] {
+            var result: [Any] = []
+            index += 1
+            while index < chars.count {
+                skipWhitespace()
+                if chars[index] == "]" { index += 1; break }
+                if let item = value() { result.append(item) }
+                skipWhitespace()
+                if index < chars.count, chars[index] == "," { index += 1 }
+            }
+            return result
+        }
+
+        mutating func string() -> String? {
+            skipWhitespace()
+            guard index < chars.count, chars[index] == "'" || chars[index] == "\"" else { return nil }
+            let quote = chars[index]
+            index += 1
+            var result = ""
+            while index < chars.count {
+                let char = chars[index]
+                index += 1
+                if char == "\\", index < chars.count {
+                    result.append(chars[index]); index += 1
+                } else if char == quote {
+                    return result
+                } else {
+                    result.append(char)
+                }
+            }
+            return result
+        }
+
+        mutating func literal() -> Any? {
+            var text = ""
+            while index < chars.count, !",}] \n\t\r".contains(chars[index]) {
+                text.append(chars[index]); index += 1
+            }
+            if let number = Double(text) { return number }
+            return text.isEmpty ? nil : text
+        }
+
+        mutating func skipWhitespace() {
+            while index < chars.count, chars[index].isWhitespace { index += 1 }
+        }
     }
 }
