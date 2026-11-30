@@ -206,8 +206,8 @@ struct DownloadedMusicView: View {
             }
             HStack(spacing: Theme.Spacing.small) {
                 playAllButton(tracks: tracks)
-                shuffleButton(tracks: tracks)
                 Spacer(minLength: 12)
+                shuffleButton(tracks: tracks)
             }
         }
         .padding(.horizontal, Theme.Layout.contentInset)
