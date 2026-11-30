@@ -47,6 +47,7 @@ private struct WebDAVBackupView: View {
                 }
                 .disabled(backup.isBusy)
             }
+            .pageFormRows()
 
             Section("备份") {
                 Button("立即备份") {
@@ -58,6 +59,7 @@ private struct WebDAVBackupView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            .pageFormRows()
 
             Section("恢复") {
                 if backup.backups.isEmpty {
@@ -70,13 +72,18 @@ private struct WebDAVBackupView: View {
                     }
                 }
             }
+            .pageFormRows()
 
             if backup.isBusy {
                 Section { ProgressView("处理中…") }
+                    .pageFormRows()
             } else if let message = backup.statusMessage {
                 Section { Text(message).foregroundStyle(.secondary) }
+                    .pageFormRows()
             }
         }
+        .scrollContentBackground(.hidden)
+        .background { FlowingLightBackground() }
         .navigationTitle("WebDAV 备份")
         .onAppear {
             serverURL = backup.serverURL
