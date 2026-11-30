@@ -6,61 +6,71 @@ import SwiftUI
 /// the disc when paused, lands on the outer groove when playback starts,
 /// and walks inward with progress.
 struct VinylArtworkView: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     let image: PlatformImage?
     let isPlaying: Bool
     let duration: TimeInterval
-    /// Progress lives on the playback clock, not on PlayerService, so the
-    /// tonearm must observe the clock itself; a fraction passed in from the
-    /// parent only refreshes when the parent happens to re-render.
-    @ObservedObject private var clock = PlayerService.shared.clock
-
-    private var progressFraction: Double {
-        duration > 0 ? clock.progress / duration : 0
-    }
     /// Disc diameter as a fraction of the frame's shorter side.
     var discScale: CGFloat = 0.80
     /// Vertical center offset as a fraction of the shorter side;
     /// landscape centers the disc and tonearm with 0.
     var verticalOffset: CGFloat = 0.06
 
+    var body: some View {
+        GeometryReader { geometry in
+            let size = min(geometry.size.width, geometry.size.height)
+            // Portrait sits the disc lower so the tonearm's
+            // counterweight keeps headroom; landscape centers it.
+            let discSize = size * discScale
+            let center = CGPoint(x: geometry.size.width / 2,
+                                 y: geometry.size.height / 2 + size * verticalOffset)
+            ZStack {
+                Ellipse()
+                    .fill(Color.black.opacity(0.8))
+                    .frame(width: discSize * 0.94, height: discSize * 0.94)
+                    .blur(radius: discSize * 0.045)
+                    .position(x: center.x, y: center.y + discSize * 0.04)
+                Image("VinylDisc")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: discSize, height: discSize)
+                    .position(x: center.x, y: center.y)
+                // The spinning cover and the tonearm are separate views so
+                // their per-frame and per-tick updates never re-render the
+                // static disc and shadow layers.
+                SpinningCover(image: image, isPlaying: isPlaying, size: discSize)
+                    .position(x: center.x, y: center.y)
+                Circle()
+                    .fill(Color.black.opacity(0.85))
+                    .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
+                    .frame(width: discSize * 0.045, height: discSize * 0.045)
+                    .position(x: center.x, y: center.y)
+                TonearmView(isPlaying: isPlaying, duration: duration,
+                            size: discSize, center: center)
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+    }
+}
+
+/// The center cover, spinning while playing. Its TimelineView is scoped
+/// to this view alone, and the cover is rasterized once via drawingGroup
+/// so each frame only rotates a cached layer.
+private struct SpinningCover: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let image: PlatformImage?
+    let isPlaying: Bool
+    let size: CGFloat
+
     @State private var accumulatedAngle: Double = 0
     @State private var playingSince: Date?
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0,
+        TimelineView(.animation(minimumInterval: 1.0 / 120.0,
                                 paused: !isPlaying || reduceMotion)) { timeline in
-            GeometryReader { geometry in
-                let size = min(geometry.size.width, geometry.size.height)
-                // Portrait sits the disc lower so the tonearm's
-                // counterweight keeps headroom; landscape centers it.
-                let discSize = size * discScale
-                let center = CGPoint(x: geometry.size.width / 2,
-                                     y: geometry.size.height / 2 + size * verticalOffset)
-                ZStack {
-                    Ellipse()
-                        .fill(Color.black.opacity(0.8))
-                        .frame(width: discSize * 0.94, height: discSize * 0.94)
-                        .blur(radius: discSize * 0.045)
-                        .position(x: center.x, y: center.y + discSize * 0.04)
-                    Image("VinylDisc")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: discSize, height: discSize)
-                        .position(x: center.x, y: center.y)
-                    cover(size: discSize)
-                        .rotationEffect(.degrees(spinAngle(at: timeline.date)))
-                        .position(x: center.x, y: center.y)
-                    Circle()
-                        .fill(Color.black.opacity(0.85))
-                        .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
-                        .frame(width: discSize * 0.045, height: discSize * 0.045)
-                        .position(x: center.x, y: center.y)
-                    tonearm(size: discSize, center: center)
-                }
-                .frame(width: geometry.size.width, height: geometry.size.height)
-            }
+            cover
+                .drawingGroup()
+                .rotationEffect(.degrees(spinAngle(at: timeline.date)))
         }
         .onAppear { updateSpinClock(playing: isPlaying && !reduceMotion) }
         .onChange(of: isPlaying) { playing in
@@ -71,25 +81,9 @@ struct VinylArtworkView: View {
         }
     }
 
-    private func spinAngle(at date: Date) -> Double {
-        guard let playingSince else { return accumulatedAngle }
-        return accumulatedAngle + date.timeIntervalSince(playingSince) * 36
-    }
-
-    private func updateSpinClock(playing: Bool) {
-        let now = Date()
-        if playing {
-            if playingSince == nil { playingSince = now }
-        } else {
-            accumulatedAngle = spinAngle(at: now)
-            playingSince = nil
-        }
-    }
-
-    @ViewBuilder
-    private func cover(size: CGFloat) -> some View {
+    private var cover: some View {
         let diameter = size * 0.63
-        ZStack {
+        return ZStack {
             Circle().fill(Color.white.opacity(0.08))
             if let image {
                 Image(platformImage: image)
@@ -110,7 +104,35 @@ struct VinylArtworkView: View {
         }
     }
 
-    private func tonearm(size: CGFloat, center: CGPoint) -> some View {
+    private func spinAngle(at date: Date) -> Double {
+        guard let playingSince else { return accumulatedAngle }
+        return accumulatedAngle + date.timeIntervalSince(playingSince) * 36
+    }
+
+    private func updateSpinClock(playing: Bool) {
+        let now = Date()
+        if playing {
+            if playingSince == nil { playingSince = now }
+        } else {
+            accumulatedAngle = spinAngle(at: now)
+            playingSince = nil
+        }
+    }
+}
+
+/// The tonearm observes the playback clock itself: progress publishes on
+/// the clock, not on PlayerService, so a fraction passed in from the
+/// parent only refreshes when the parent happens to re-render.
+private struct TonearmView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var clock = PlayerService.shared.clock
+
+    let isPlaying: Bool
+    let duration: TimeInterval
+    let size: CGFloat
+    let center: CGPoint
+
+    var body: some View {
         // Tonearm artwork is 580x3280 with its pivot at (284, 724).
         let height = size * 0.76
         let width = height * 580 / 3280
@@ -120,7 +142,8 @@ struct VinylArtworkView: View {
         // -5° rests fully clear of the disc; playing walks the needle from
         // the outer groove (5°) to the inner groove (19°), stopping at
         // the cover's edge.
-        let angle: Double = isPlaying ? 5 + 14 * min(max(progressFraction, 0), 1) : -5
+        let fraction = duration > 0 ? clock.progress / duration : 0
+        let angle: Double = isPlaying ? 5 + 14 * min(max(fraction, 0), 1) : -5
         return Image("VinylTonearm")
             .resizable()
             .scaledToFit()
@@ -128,7 +151,9 @@ struct VinylArtworkView: View {
             .rotationEffect(.degrees(angle), anchor: anchor)
             .position(x: pivotX + (0.5 - anchor.x) * width,
                       y: pivotY + (0.5 - anchor.y) * height)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: angle)
+            // Animate only the play/pause swing; progress-driven movement
+            // follows the clock directly without restarting an animation.
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: isPlaying)
     }
 }
 
