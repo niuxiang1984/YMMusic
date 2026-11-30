@@ -50,6 +50,17 @@ struct CustomUnblockSource: UnblockSource {
                     if let stream = await Self.stream(address, durationMS: query.durationMS) {
                         if Self.isBetter(stream, than: best, wanted: quality) { best = stream }
                         if Self.reachesTarget(stream, wanted: quality) { return stream }
+                        // Fast start: a lossless-or-better stream from the
+                        // song's own platform plays now instead of hunting
+                        // other platforms for a possibly higher tier.
+                        if platform == Self.platforms(for: query.origin, declared: capabilities).first,
+                           let actual = stream.quality,
+                           let actualRank = AudioQuality.allCases.firstIndex(of: actual),
+                           let losslessRank = AudioQuality.allCases.firstIndex(of: .lossless),
+                           let wantedRank = AudioQuality.allCases.firstIndex(of: quality),
+                           actualRank >= losslessRank, actualRank <= wantedRank {
+                            return stream
+                        }
                     }
                 } catch is CancellationError {
                     throw CancellationError()
