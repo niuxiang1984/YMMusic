@@ -13,9 +13,12 @@ struct TrackCoverImage: View {
     var body: some View {
         #if os(iOS)
         if let image = customCover {
-            Image(platformImage: image)
-                .resizable()
-                .aspectRatio(contentMode: .fill)
+            Color.clear.overlay {
+                Image(platformImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+            }
+            .clipped()
         } else {
             remoteCover
         }

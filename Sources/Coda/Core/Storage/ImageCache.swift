@@ -366,6 +366,7 @@ struct CachedAsyncImage<Placeholder: View>: View {
                     .transition(animated ? .opacity.animation(.easeIn(duration: 0.22)) : .identity)
             }
         }
+        .clipped()
         .task(id: url) {
             guard let url else {
                 imageState = CachedImageState()

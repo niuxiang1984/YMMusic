@@ -170,7 +170,8 @@ final class NowPlayingManager {
         artworkTask?.cancel()
         #if os(iOS)
         if let custom = Self.customCoverImage(trackID: track.id) {
-            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: custom.size) { _ in custom }
+            let square = Self.squareCropped(custom)
+            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: square.size) { _ in square }
             MPNowPlayingInfoCenter.default().nowPlayingInfo = info
             return
         }
@@ -181,7 +182,12 @@ final class NowPlayingManager {
         artworkTask = Task { [weak self] in
             let apply: ImageCache.CachedImageHandler = { [weak self] image in
                 guard let self, !Task.isCancelled else { return }
-                let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+                #if os(iOS)
+                let artworkImage = Self.squareCropped(image)
+                #else
+                let artworkImage = image
+                #endif
+                let artwork = MPMediaItemArtwork(boundsSize: artworkImage.size) { _ in artworkImage }
                 self.info[MPMediaItemPropertyArtwork] = artwork
                 MPNowPlayingInfoCenter.default().nowPlayingInfo = self.info
             }
@@ -192,6 +198,20 @@ final class NowPlayingManager {
     }
 
     #if os(iOS)
+    /// Center-crop artwork to a square so non-square covers (custom
+    /// photos especially) fill the lock-screen card like album art.
+    static func squareCropped(_ image: UIImage) -> UIImage {
+        let side = min(image.size.width, image.size.height)
+        guard side > 0, image.size.width != image.size.height,
+              let cgImage = image.cgImage else { return image }
+        let scale = image.scale
+        let rect = CGRect(x: (image.size.width - side) / 2 * scale,
+                          y: (image.size.height - side) / 2 * scale,
+                          width: side * scale, height: side * scale)
+        guard let cropped = cgImage.cropping(to: rect) else { return image }
+        return UIImage(cgImage: cropped, scale: scale, orientation: image.imageOrientation)
+    }
+
     static func customCoverImage(trackID: Int) -> UIImage? {
         guard let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
             .appendingPathComponent("custom-covers/\(trackID).jpg"),
@@ -203,7 +223,8 @@ final class NowPlayingManager {
     func refreshArtwork(for track: Track) {
         artworkTask?.cancel()
         if let custom = Self.customCoverImage(trackID: track.id) {
-            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: custom.size) { _ in custom }
+            let square = Self.squareCropped(custom)
+            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: square.size) { _ in square }
             MPNowPlayingInfoCenter.default().nowPlayingInfo = info
             return
         }
@@ -213,7 +234,8 @@ final class NowPlayingManager {
         artworkTask = Task { [weak self] in
             let apply: ImageCache.CachedImageHandler = { [weak self] image in
                 guard let self, !Task.isCancelled else { return }
-                self.info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+                let square = Self.squareCropped(image)
+                self.info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: square.size) { _ in square }
                 MPNowPlayingInfoCenter.default().nowPlayingInfo = self.info
             }
             if let image = await ImageCache.shared.image(for: url, onCachedImage: apply) {

@@ -110,7 +110,7 @@ struct IOSInlinePlaybackQueueView: View {
             player.jumpTo(track)
         } label: {
             HStack(spacing: Theme.Spacing.control) {
-                CachedAsyncImage(url: track.album.picUrl?.resizedImageURL(144), animated: false)
+                TrackCoverImage(track: track, pixelSize: 144)
                     .frame(width: 48, height: 48)
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                 VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
@@ -131,7 +131,7 @@ struct IOSInlinePlaybackQueueView: View {
 
     private func currentRow(_ track: Track) -> some View {
         HStack(spacing: Theme.Spacing.control) {
-            CachedAsyncImage(url: track.album.picUrl?.resizedImageURL(144), animated: false)
+            TrackCoverImage(track: track, pixelSize: 144)
                 .frame(width: 48, height: 48)
                 .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
@@ -169,7 +169,7 @@ struct IOSInlinePlaybackQueueView: View {
             player.jumpToUpcoming(at: upcomingIndex, matching: track.id)
         } label: {
             HStack(spacing: Theme.Spacing.control) {
-                CachedAsyncImage(url: track.album.picUrl?.resizedImageURL(144), animated: false)
+                TrackCoverImage(track: track, pixelSize: 144)
                     .frame(width: 48, height: 48)
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                 VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
