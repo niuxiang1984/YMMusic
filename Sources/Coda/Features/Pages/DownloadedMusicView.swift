@@ -37,6 +37,9 @@ struct DownloadedMusicView: View {
                 } else if isSelecting {
                     selectionHeader(tracks: displayed)
                 } else if trackLayout.usesPanel {
+                    #if os(iOS)
+                    downloadsHeader(tracks: displayed)
+                    #else
                     MusicLibraryHeader(title: collection?.name ?? String(localized: "已下载"),
                                        icon: "arrow.down.circle.fill", tracks: tracks,
                                        filter: $filter, sort: $sort, selectDownloads: {
@@ -47,6 +50,7 @@ struct DownloadedMusicView: View {
                                        }) {
                         player.play(tracks: displayed, source: .none)
                     }
+                    #endif
                 } else { header(tracks: displayed) }
 
                 if !downloads.isReady, downloads.errorMessage == nil {
@@ -159,6 +163,52 @@ struct DownloadedMusicView: View {
             pendingRemoval = []
             if !succeeded { ToastCenter.shared.show(String(localized: "部分下载未能移除，请重试")) }
         }
+    }
+
+    private func downloadsHeader(tracks: [Track]) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(collection?.name ?? String(localized: "我的音乐"))
+                    .font(Theme.Typography.title)
+                    .lineLimit(1)
+                Spacer(minLength: 12)
+                Text("\(self.tracks.count) 首歌曲")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            HStack(spacing: Theme.Spacing.small) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                    TextField("搜索歌曲/歌手", text: $filter)
+                        .textFieldStyle(.plain)
+                        .autocorrectionDisabled()
+                }
+                .padding(.horizontal, Theme.Spacing.small)
+                .padding(.vertical, 8)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+                Menu {
+                    Picker("排序", selection: $sort) {
+                        ForEach(MusicLibrarySort.allCases, id: \.self) { option in
+                            Text(option.rawValue).tag(option)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .padding(8)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+                }
+                .accessibilityLabel("排序")
+            }
+            HStack(spacing: Theme.Spacing.small) {
+                playAllButton(tracks: tracks)
+                Spacer(minLength: 12)
+                downloadQueueButton
+            }
+        }
+        .padding(.horizontal, Theme.Layout.contentInset)
+        .pageHeaderTopPadding(Theme.Spacing.control)
     }
 
     private func header(tracks: [Track]) -> some View {
