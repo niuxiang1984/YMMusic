@@ -303,7 +303,8 @@ private struct WhiteFlowingLight: View {
     private func mist(t: Double, size: CGSize, speed: Double, phase: Double, opacity: Double) -> some View {
         Circle()
             .fill(Color.white.opacity(opacity))
-            .frame(width: size.width * 1.1, height: size.width * 1.1)
+            // Short side, so the mists keep their portrait size in landscape.
+            .frame(width: min(size.width, size.height) * 1.1, height: min(size.width, size.height) * 1.1)
             .blur(radius: 80)
             .position(
                 x: size.width * (0.5 + 0.38 * sin(t * speed + phase)),
