@@ -24,14 +24,14 @@ jobs:
           APP="$RUNNER_TEMP/ios-dd/Build/Products/Release-iphoneos/CodaIOS.app"
           mkdir -p "$RUNNER_TEMP/payload/Payload" dist
           cp -R "$APP" "$RUNNER_TEMP/payload/Payload/"
-          (cd "$RUNNER_TEMP/payload" && zip -qry "$GITHUB_WORKSPACE/dist/Coda-iOS-unsigned.ipa" Payload)
+          (cd "$RUNNER_TEMP/payload" && zip -qry "$GITHUB_WORKSPACE/dist/YimiMusic-iOS-unsigned.ipa" Payload)
           ls -lh dist/
 
       # 只作为 Actions 工件保留，不发布 GitHub Release、不打版本标签。
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Coda-iOS-unsigned-ipa
+          name: YimiMusic-iOS-unsigned-ipa
           path: dist/*.ipa
           if-no-files-found: error
           retention-days: 30
