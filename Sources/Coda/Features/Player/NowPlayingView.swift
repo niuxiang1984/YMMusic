@@ -1740,6 +1740,9 @@ struct NowPlayingTrackMoreMenu: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var showsMorePopover = false
     @State private var morePanel: MorePanel = .root
+    @ObservedObject private var downloads = DownloadManager.shared
+    @State private var downloadQualities: [AudioQualityOption] = []
+    @State private var downloadQualitiesLoading = false
     @State private var showsPhotoPicker = false
     @State private var photoPickerPurpose = "background"
     @State private var photoPickerItem: PhotosPickerItem?
@@ -1847,7 +1850,7 @@ struct NowPlayingTrackMoreMenu: View {
 
     #if os(iOS)
     private enum MorePanel {
-        case root, lyricsSource, sleepTimer, playerStyle, background, artists
+        case root, lyricsSource, sleepTimer, playerStyle, background, artists, downloadQuality
     }
 
     /// Menu-style popup: the root panel lists the complete directory, and
@@ -1885,6 +1888,9 @@ struct NowPlayingTrackMoreMenu: View {
                     checkRow("跟随主题", systemImage: "circle.lefthalf.filled", selected: playerBackground == "theme") {
                         playerBackground = "theme"
                     }
+                case .downloadQuality:
+                    panelHeader("下载音质")
+                    downloadQualityRows
                 case .artists:
                     panelHeader("前往歌手")
                     ForEach(track.artists.filter { $0.id != 0 }) { artist in
@@ -1899,6 +1905,9 @@ struct NowPlayingTrackMoreMenu: View {
         }
         .onAppear { proxy.scrollTo("morePanelTop", anchor: .top) }
         .onChange(of: morePanel) { _ in proxy.scrollTo("morePanelTop", anchor: .top) }
+        .task(id: morePanel == .downloadQuality) {
+            if morePanel == .downloadQuality { await loadDownloadQualities() }
+        }
         }
         .frame(width: 320, height: morePanelHeight)
         .preferredColorScheme(.dark)
@@ -1985,10 +1994,11 @@ struct NowPlayingTrackMoreMenu: View {
                 .padding(.horizontal, 16)
                 .frame(height: 40)
         }
-        TrackDownloadActions(track: track, showsIcons: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 40)
+        if track.supportsDownload {
+            panelRow("下载", systemImage: "arrow.down.circle", chevron: true) {
+                morePanel = .downloadQuality
+            }
+        }
     }
 
     @ViewBuilder
@@ -2017,10 +2027,11 @@ struct NowPlayingTrackMoreMenu: View {
                 .frame(height: 44)
         }
         Divider()
-        TrackDownloadActions(track: track, showsIcons: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 40)
+        if track.supportsDownload {
+            panelRow("下载", systemImage: "arrow.down.circle", chevron: true) {
+                morePanel = .downloadQuality
+            }
+        }
     }
 
     private var keepAwakeRow: some View {
@@ -2070,6 +2081,64 @@ struct NowPlayingTrackMoreMenu: View {
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 16)
+    }
+
+    @ViewBuilder
+    private var downloadQualityRows: some View {
+        if let job = downloads.jobsByTrackID[track.id], job.status == .complete {
+            panelRow("移除下载", systemImage: "trash") {
+                Task { await downloads.deleteLocalAudio(trackID: track.id) }
+                showsMorePopover = false
+            }
+        } else if let job = downloads.jobsByTrackID[track.id],
+                  [.queued, .resolving, .downloading, .verifying, .waitingNetwork].contains(job.status) {
+            panelRow("取消下载", systemImage: "xmark") {
+                Task { await downloads.cancel(job.id) }
+                showsMorePopover = false
+            }
+        } else {
+            panelRow("总是最高", systemImage: "arrow.down.circle") {
+                enqueueDownload(quality: .jymaster)
+            }
+            ForEach(downloadQualities) { option in
+                panelRow(option.title, systemImage: "arrow.down.circle") {
+                    enqueueDownload(quality: option.quality)
+                }
+            }
+            if downloadQualitiesLoading {
+                Text("正在获取可下载音质…")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 6)
+            } else if downloadQualities.isEmpty {
+                Text("未获取到音质列表，可用「总是最高」下载")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 6)
+            }
+        }
+    }
+
+    private func enqueueDownload(quality: AudioQuality) {
+        showsMorePopover = false
+        MeteredDownloadCenter.shared.request(bulk: false, count: 1, network: downloads.network) { metered in
+            Task { await downloads.enqueue(track: track, quality: quality.rawValue, allowsMetered: metered) }
+        }
+    }
+
+    @MainActor
+    private func loadDownloadQualities() async {
+        downloadQualitiesLoading = true
+        defer { downloadQualitiesLoading = false }
+        if let source = player.currentUnblockSourceID {
+            downloadQualities = AudioQualityOption.unified(
+                await UnblockResolver.qualityOptions(for: track, source: source))
+            return
+        }
+        downloadQualities = AudioQualityOption.unified(
+            (try? await NeteaseAPI.songAudioQualityOptions(id: track.id)) ?? [])
     }
 
     @ViewBuilder
