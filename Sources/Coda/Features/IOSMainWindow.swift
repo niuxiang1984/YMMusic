@@ -1024,7 +1024,7 @@ public struct IOSMainWindow: View {
     @available(iOS 26.0, *)
     private var iOS26TabInterface: some View {
         iOS26TabView
-            .tabBarMinimizeBehavior(.never)
+            .tabBarMinimizeBehavior(.onScrollDown)
             .modifier(MiniPlayerAccessoryModifier(
                 transitionNamespace: nowPlayingTransition,
                 colorScheme: resolvedColorScheme
@@ -1037,11 +1037,6 @@ public struct IOSMainWindow: View {
             Tab("推荐", systemImage: "house", value: .home) {
                 tabStack(.home) { HomeView() }
             }
-            // A regular tab: the search field lives in the page, not the bar,
-            // and the 精选 playlist shelves sit under it.
-            Tab("探索", systemImage: "magnifyingglass", value: .search) {
-                tabStack(.search) { SearchView(query: "").id(account.sessionRevision) }
-            }
             Tab("音乐库", systemImage: "music.note.square.stack.fill", value: .musicLibrary) {
                 tabStack(.musicLibrary) { MusicLibraryView() }
             }
@@ -1050,6 +1045,11 @@ public struct IOSMainWindow: View {
             }
             Tab("设置", systemImage: "gearshape", value: .library) {
                 tabStack(.library) { SettingsTabView(showLogin: $showLogin) }
+            }
+            // Beans-style: search sits at the end of the dock as the
+            // dedicated search tab; the field lives in the page.
+            Tab("搜索", systemImage: "magnifyingglass", value: .search, role: .search) {
+                tabStack(.search) { SearchView(query: "").id(account.sessionRevision) }
             }
         }
     }

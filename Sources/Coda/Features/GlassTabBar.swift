@@ -8,10 +8,10 @@ extension IOSTab {
     /// Bottom navigation order shared by iPhone and compact windows.
     static let barItems: [GlassTabBar.Item] = [
         .init(tab: .home, title: "推荐", icon: "house"),
-        .init(tab: .search, title: "探索", icon: "magnifyingglass"),
         .init(tab: .musicLibrary, title: "音乐库", icon: "music.note.square.stack"),
         .init(tab: .downloads, title: "本地", icon: "iphone"),
         .init(tab: .library, title: "设置", icon: "gearshape"),
+        .init(tab: .search, title: "搜索", icon: "magnifyingglass"),
     ]
 }
 
