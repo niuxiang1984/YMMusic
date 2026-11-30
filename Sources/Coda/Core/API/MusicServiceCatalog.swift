@@ -40,7 +40,7 @@ enum MusicServiceCatalog {
         .playRanking: .init(netease: "playRecords", qq: "ListenReportSvr.GetRank", kugou: "listeningRanking / v2/get_list"),
         .accountSync: .init(netease: "SyncService", qq: nil, kugou: nil),
         .recommendedPlaylists: .init(netease: "personalizedPlaylists / recommendResource", qq: "PlaylistSquare.GetRecommendFeed", kugou: "recommendPlaylists", qishui: "luna/discover/mix", bodian: "service/finds/playlist", kuwo: "getRcmPlayList", migu: "querycontentbyId 15127315"),
-        .recommendedSongs: .init(netease: "homeDiscovery / homeTopSongs", qq: "GetRadarSong / get_radio_track", kugou: "everydayRecommend", bodian: "service/home/aiPlaylistDetail (index 0)"),
+        .recommendedSongs: .init(netease: "homeDiscovery / homeTopSongs", qq: "GetRadarSong / get_radio_track", kugou: "everydayRecommend", bodian: "service/home/aiPlaylistDetail (index 0)", kuwo: "ksong bang 16", migu: "querycontentbyId 27186466"),
         .personalizedSuggestions: .init(netease: "similarSongs", qq: "GetSimilarSongs", kugou: nil),
         .regionalSongs: .init(netease: "homeTopSongs(areaID:)", qq: nil, kugou: nil),
         .radarPlaylists: .init(netease: "radarPlaylists", qq: nil, kugou: nil),

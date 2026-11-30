@@ -536,7 +536,11 @@ final class PlatformMusicAPI {
         guard provider.supports(fm ? .personalFM : .recommendedSongs) else { throw MusicProviderError.unsupported }
         let ticket = MusicProviderContext.shared.ticket
         let songs: [ProviderSong]
-        if provider == .qq {
+        if provider == .kuwo {
+            songs = try await KuwoMusicAPI.chartSongs(boardID: 16)
+        } else if provider == .migu {
+            songs = try await MiguMusicAPI.chartSongs(boardID: 27186466)
+        } else if provider == .qq {
             if fm {
                 let account = MusicProviderContext.shared.authenticationKey
                 if qqFMAccount != account { resetQQFM(); qqFMAccount = account }

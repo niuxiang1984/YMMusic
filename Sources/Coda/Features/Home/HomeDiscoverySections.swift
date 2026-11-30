@@ -12,7 +12,7 @@ struct HomeDiscoverySections: View {
     var body: some View {
         ForEach(visibleSlots, id: \.self) { slot in
             VStack(alignment: .leading, spacing: 0) {
-                SectionHeader(title: LocalizedStringKey(slot.title), action: {
+                SectionHeader(title: LocalizedStringKey(sectionTitle(slot)), action: {
                     openDestination(.homeRecommendation(.discovery(slot)))
                 })
                     .frame(maxWidth: .infinity, minHeight: HomeLayout.headerHeight, alignment: .leading)
@@ -77,6 +77,13 @@ struct HomeDiscoverySections: View {
             if !account.isLoggedIn, slot.requiresLogin(on: account.provider) { return true }
             return model.contents[slot].map { !$0.isEmpty } ?? false
         }
+    }
+
+    private func sectionTitle(_ slot: HomeDiscoverySlot) -> String {
+        if slot == .trending, account.provider == .kuwo || account.provider == .migu {
+            return String(localized: "今日精选")
+        }
+        return slot.title
     }
 
     private var topSlot: HomeDiscoverySlot {
