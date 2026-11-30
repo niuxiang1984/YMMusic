@@ -185,6 +185,7 @@ final class PlayerService: ObservableObject {
     @Published var volume: Float = 1 {
         didSet {
             engine.volume = volume
+            systemPlayer?.volume = volume
             UserDefaults.standard.set(volume, forKey: "player.volume")
         }
     }
@@ -224,13 +225,141 @@ final class PlayerService: ObservableObject {
     // MARK: - Engine
 
     private let engine = AudioPlaybackDeck()
+
+    // MARK: - System player kernel (AVPlayer)
+    //
+    // Online streams play through AVPlayer when it can handle the format:
+    // it starts faster and pauses through stalls instead of ending. The
+    // custom engine remains for formats AVPlayer cannot play (ogg/opus)
+    // and as the fallback when a system item fails.
+    private var systemPlayer: AVPlayer?
+    private var systemItemID: UUID?
+    private var systemURL: URL?
+    private var systemTimeObserver: Any?
+    private var systemEndObserver: NSObjectProtocol?
+    private var systemStatusObservation: NSKeyValueObservation?
+    private var systemControlObservation: NSKeyValueObservation?
+    private var systemFailedURLs: Set<URL> = []
+
+    private var systemActive: Bool { systemPlayer != nil }
+    private var backendItemID: UUID? { systemActive ? systemItemID : engine.itemID }
+    private var backendHasItem: Bool { systemActive ? systemPlayer?.currentItem != nil : engine.hasCurrentItem }
+    private var backendTime: TimeInterval? {
+        if let systemPlayer {
+            let seconds = systemPlayer.currentTime().seconds
+            return seconds.isFinite ? seconds : nil
+        }
+        return engine.currentPlaybackTime
+    }
+    private var backendRate: Float { systemPlayer?.rate ?? engine.rate }
+    private var backendPlayingOrLoading: Bool {
+        if let systemPlayer { return systemPlayer.timeControlStatus != .paused }
+        return engine.state == .playing || engine.state == .loading
+    }
+
+    private func backendPlay() {
+        if let systemPlayer { systemPlayer.play() } else { engine.play() }
+    }
+
+    private func backendPause() {
+        if let systemPlayer { systemPlayer.pause() } else { engine.pause() }
+    }
+
+    private func teardownSystemPlayer() {
+        if let systemTimeObserver { systemPlayer?.removeTimeObserver(systemTimeObserver) }
+        systemTimeObserver = nil
+        if let systemEndObserver { NotificationCenter.default.removeObserver(systemEndObserver) }
+        systemEndObserver = nil
+        systemStatusObservation?.invalidate()
+        systemStatusObservation = nil
+        systemControlObservation?.invalidate()
+        systemControlObservation = nil
+        systemPlayer?.pause()
+        systemPlayer?.replaceCurrentItem(with: nil)
+        systemPlayer = nil
+        systemItemID = nil
+        systemURL = nil
+    }
+
+    private static func systemPlayerCanPlay(_ url: URL) -> Bool {
+        let ext = url.pathExtension.lowercased()
+        if ext.isEmpty { return true }
+        return ["mp3", "m4a", "aac", "flac", "wav", "aiff", "aif", "mp4", "caf", "alac"].contains(ext)
+    }
+
+    private func installSystemPlayer(url: URL, track: Track, generation: Int,
+                                     installationID: UUID, startAt: TimeInterval,
+                                     durationMS: Int?, sourceID: AudioSourceID?) {
+        let item = AVPlayerItem(url: url)
+        item.preferredForwardBufferDuration = 30
+        let player = AVPlayer(playerItem: item)
+        player.volume = volume
+        systemPlayer = player
+        systemItemID = UUID()
+        systemURL = url
+        systemStatusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            Task { @MainActor in
+                guard let self, generation == self.resolveGeneration,
+                      installationID == self.engineInstallationID, self.systemActive else { return }
+                switch item.status {
+                case .readyToPlay:
+                    self.itemBecameReady(generation: generation)
+                    self.progress = self.livePlaybackTime
+                    self.updateLyricsCursor(at: self.progress)
+                    self.lyricsCursor.seekRevision &+= 1
+                    if self.isPlaying { self.scrobbleStartIfNeeded() }
+                case .failed:
+                    // AVPlayer cannot handle this stream: retry on the
+                    // custom engine at the current position.
+                    self.systemFailedURLs.insert(url)
+                    let resume = self.progress
+                    self.teardownSystemPlayer()
+                    _ = await self.installResolvedAsset(AVURLAsset(url: url), for: track,
+                                                        generation: generation, durationMS: durationMS,
+                                                        remoteURL: url, resumeAt: resume)
+                default:
+                    break
+                }
+            }
+        }
+        systemControlObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
+            Task { @MainActor in
+                guard let self, generation == self.resolveGeneration,
+                      installationID == self.engineInstallationID else { return }
+                self.isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+            }
+        }
+        systemTimeObserver = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, generation == self.resolveGeneration,
+                      installationID == self.engineInstallationID else { return }
+                self.samplePlaybackClock()
+            }
+        }
+        systemEndObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, generation == self.resolveGeneration,
+                      installationID == self.engineInstallationID else { return }
+                if let endedAt = self.backendTime, endedAt > 0 { self.progress = endedAt }
+                self.handleItemEnded()
+            }
+        }
+        if startAt > 0.1 {
+            player.seek(to: CMTime(seconds: startAt, preferredTimescale: 600),
+                        toleranceBefore: CMTime(seconds: 0.5, preferredTimescale: 600),
+                        toleranceAfter: CMTime(seconds: 0.5, preferredTimescale: 600))
+        }
+        if isPlaying { player.play() }
+    }
     private var lastPlaybackCheckpoint = ContinuousClock.now
 
     /// Live playback position straight from the player, for smooth per-frame
     /// karaoke highlighting (the published `progress` is intentionally coarse).
     var livePlaybackTime: TimeInterval {
-        if let pendingSeek, engine.itemID == pendingSeek.itemID { return pendingSeek.target }
-        return engine.currentPlaybackTime ?? progress
+        if let pendingSeek, backendItemID == pendingSeek.itemID { return pendingSeek.target }
+        return backendTime ?? progress
     }
     private var pendingSeek: (target: TimeInterval, itemID: UUID)?
     private var seekCompletion: (@MainActor () -> Void)?
@@ -321,7 +450,7 @@ final class PlayerService: ObservableObject {
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.kugouReporter.finish(position: self.engine.currentPlaybackTime ?? self.progress, completed: false)
+                self.kugouReporter.finish(position: self.backendTime ?? self.progress, completed: false)
             }
         }
         NotificationCenter.default.addObserver(
@@ -389,7 +518,7 @@ final class PlayerService: ObservableObject {
             if isPlaying {
                 // Freeze decoding too, so resume can restart the hardware after
                 // the system releases our audio session.
-                engine.pause()
+                backendPause()
                 isPlaying = false
                 NowPlayingManager.shared.updateElapsed(progress, rate: 0)
                 persistState()
@@ -400,8 +529,8 @@ final class PlayerService: ObservableObject {
             let shouldResume = wasPlayingBeforeInterruption && options.contains(.shouldResume)
             wasPlayingBeforeInterruption = false
             guard shouldResume else { return }
-            engine.play()
-            isPlaying = engine.state == .playing || engine.state == .loading
+            backendPlay()
+            isPlaying = backendPlayingOrLoading
             NowPlayingManager.shared.updateElapsed(progress, rate: isPlaying ? 1 : 0)
         @unknown default:
             break
@@ -500,15 +629,15 @@ final class PlayerService: ObservableObject {
         if isPlaying {
             pause()
             return
-        } else if !engine.hasCurrentItem {
+        } else if !backendHasItem {
             zzTrace("toggle restart resumeAt=\(progress)")
             // Restored session: re-resolve the source.
             startPlaying(track, resumeAt: progress)
             return
         } else {
-            engine.play()
-            zzTrace("toggle engine.play state=\(engine.state) t=\(String(describing: engine.currentPlaybackTime)) progress=\(progress)")
-            isPlaying = engine.state == .playing || engine.state == .loading
+            backendPlay()
+            zzTrace("toggle play t=\(String(describing: backendTime)) progress=\(progress)")
+            isPlaying = backendPlayingOrLoading
             if isPlaying { scrobbleStartIfNeeded() }
         }
         NowPlayingManager.shared.updateElapsed(progress, rate: isPlaying ? 1 : 0)
@@ -524,7 +653,7 @@ final class PlayerService: ObservableObject {
             clearEngine()
             releaseCurrentPlaybackResources()
         }
-        engine.pause()
+        backendPause()
         isPlaying = false
         AudioSpectrum.shared.reset()
         NowPlayingManager.shared.updateElapsed(progress, rate: 0)
@@ -550,7 +679,7 @@ final class PlayerService: ObservableObject {
             && lyrics?.lines.contains(where: { $0.words?.isEmpty == false }) == true
         // Line lyrics lead by 0.2s. Authored word timing uses its original timestamps.
         lyricsCursor.synchronize(lyrics: lyrics, at: seconds, playing: isPlaying && !isBuffering && pendingSeek == nil,
-            rate: Double(engine.rate), duration: duration, advanceTime: wordTimed ? 0 : 0.2, timeOffset: lyricsTimeOffset)
+            rate: Double(backendRate), duration: duration, advanceTime: wordTimed ? 0 : 0.2, timeOffset: lyricsTimeOffset)
     }
 
     /// After a user adjustment (progress, lyrics timing/source, audio quality),
@@ -564,7 +693,7 @@ final class PlayerService: ObservableObject {
             while ContinuousClock.now < deadline {
                 guard !Task.isCancelled, let self else { return }
                 if self.pendingSeek == nil, !self.isBuffering, !self.isScrubbing,
-                   self.engine.currentPlaybackTime != nil { break }
+                   self.backendTime != nil { break }
                 try? await Task.sleep(for: .milliseconds(50))
             }
             for (index, delay) in [0, 400, 1200, 3000].enumerated() {
@@ -577,14 +706,14 @@ final class PlayerService: ObservableObject {
 
     private func resyncLyricsToPlayback(force: Bool) {
         guard !isScrubbing, pendingSeek == nil, !isBuffering,
-              let seconds = engine.currentPlaybackTime, seconds.isFinite else { return }
+              let seconds = backendTime, seconds.isFinite else { return }
         let drift = abs(lyricsCursor.playbackTime - lyricsTimeOffset - seconds)
         progress = seconds
         updateLyricsCursor(at: seconds)
         if force || drift > 0.12 {
             zzTrace("lyricsResync t=\(seconds) drift=\(drift) force=\(force)")
             lyricsCursor.seekRevision &+= 1
-            NowPlayingManager.shared.updateElapsed(seconds, rate: Double(engine.rate))
+            NowPlayingManager.shared.updateElapsed(seconds, rate: Double(backendRate))
         }
     }
 
@@ -594,11 +723,11 @@ final class PlayerService: ObservableObject {
         cancelQishuiFeedLoad()
         qishuiFeedDrained = false
         cloudHistoryReporter.discontinuity()
-        kugouReporter.willSeek(position: engine.currentPlaybackTime ?? progress)
+        kugouReporter.willSeek(position: backendTime ?? progress)
         let target = min(max(0, seconds), duration > 0 ? duration : max(0, seconds))
         zzTrace("seek target=\(target) item=\(engine.itemID != nil) state=\(engine.state) progress=\(progress)")
         progress = target
-        guard let itemID = engine.itemID else {
+        guard let itemID = backendItemID else {
             updateLyricsCursor(at: target)
             lyricsCursor.seekRevision &+= 1
             persistState()
@@ -608,7 +737,15 @@ final class PlayerService: ObservableObject {
         seekCompletion?()
         pendingSeek = (target, itemID)
         seekCompletion = completion
-        engine.seek(to: target)
+        if let systemPlayer {
+            systemPlayer.seek(to: CMTime(seconds: target, preferredTimescale: 600),
+                              toleranceBefore: CMTime(seconds: 0.5, preferredTimescale: 600),
+                              toleranceAfter: CMTime(seconds: 0.5, preferredTimescale: 600)) { [weak self] _ in
+                Task { @MainActor in self?.finishSeek() }
+            }
+        } else {
+            engine.seek(to: target)
+        }
         updateLyricsCursor(at: target)
         lyricsCursor.seekRevision &+= 1
         NowPlayingManager.shared.updateElapsed(target, rate: 0)
@@ -627,7 +764,7 @@ final class PlayerService: ObservableObject {
             ToastCenter.shared.show("音质偏好已保存，联网播放时生效")
             return
         }
-        guard engine.hasCurrentItem, !isBuffering else {
+        guard backendHasItem, !isBuffering else {
             ToastCenter.shared.show("音质偏好已保存，下次载入时生效")
             return
         }
@@ -687,7 +824,7 @@ final class PlayerService: ObservableObject {
                 return
             }
             let position = livePlaybackTime
-            let previousURL = engine.sourceURL
+            let previousURL = systemURL ?? engine.sourceURL
             let previousQuality = servedQuality
             let previousQishuiQualityOption = servedQishuiQualityOption
             let previousBitrate = reportingBitrate
@@ -767,13 +904,13 @@ final class PlayerService: ObservableObject {
     }
 
     private func finishSeek() {
-        guard let pendingSeek, engine.itemID == pendingSeek.itemID else { return }
+        guard let pendingSeek, backendItemID == pendingSeek.itemID else { return }
         self.pendingSeek = nil
         progress = livePlaybackTime
         zzTrace("finishSeek progress=\(progress)")
         updateLyricsCursor(at: progress)
         lyricsCursor.seekRevision &+= 1
-        NowPlayingManager.shared.updateElapsed(progress, rate: Double(engine.rate))
+        NowPlayingManager.shared.updateElapsed(progress, rate: Double(backendRate))
         let completion = seekCompletion
         seekCompletion = nil
         completion?()
@@ -790,6 +927,7 @@ final class PlayerService: ObservableObject {
         let completion = seekCompletion
         seekCompletion = nil
         engine.clear()
+        teardownSystemPlayer()
         engine.httpDataSink = nil
         isBuffering = false
         completion?()
@@ -805,16 +943,22 @@ final class PlayerService: ObservableObject {
 
     private func samplePlaybackClock() {
         guard !isScrubbing, pendingSeek == nil,
-              let seconds = engine.currentPlaybackTime, seconds.isFinite else { return }
-        samplePlaybackReporting(position: seconds, advancing: isPlaying && engine.state == .playing && !isBuffering)
+              let seconds = backendTime, seconds.isFinite else { return }
+        let advancing = systemActive
+            ? isPlaying && systemPlayer?.timeControlStatus == .playing && !isBuffering
+            : isPlaying && engine.state == .playing && !isBuffering
+        samplePlaybackReporting(position: seconds, advancing: advancing)
         updateLyricsCursor(at: seconds)
-        if let actualDuration = engine.playbackDuration(referenceDuration: currentTrack?.duration ?? duration), abs(actualDuration - duration) > 0.1 {
+        let actualDuration = systemActive
+            ? systemPlayer?.currentItem?.duration.seconds
+            : engine.playbackDuration(referenceDuration: currentTrack?.duration ?? duration)
+        if let actualDuration, actualDuration.isFinite, actualDuration > 0, abs(actualDuration - duration) > 0.1 {
             duration = actualDuration
             if let track = currentTrack { NowPlayingManager.shared.updateMetadata(for: track, duration: duration) }
         }
         if abs(seconds - progress) > 0.45 {
             progress = seconds
-            NowPlayingManager.shared.updateElapsed(seconds, rate: Double(engine.rate))
+            NowPlayingManager.shared.updateElapsed(seconds, rate: Double(backendRate))
         }
         if isPlaying, lastPlaybackCheckpoint.duration(to: .now) >= .seconds(20) { persistState() }
     }
@@ -1100,7 +1244,7 @@ final class PlayerService: ObservableObject {
             scrobbled = false
             historySession = nil
             seek(to: 0)
-            engine.play()
+            backendPlay()
             isPlaying = true
             scrobbleStartIfNeeded()
             return
@@ -1548,6 +1692,12 @@ final class PlayerService: ObservableObject {
         zzTrace("install start=\(initialPosition) resumeAt=\(resumeAt) file=\(asset.url.isFileURL) ext=\(asset.url.pathExtension)")
         let extendedBuffer = !asset.url.isFileURL
             && ["lossless", "hires", "jyeffect", "sky", "jymaster"].contains(servedQuality ?? "")
+        if let remoteURL, Self.systemPlayerCanPlay(remoteURL), !systemFailedURLs.contains(remoteURL) {
+            installSystemPlayer(url: remoteURL, track: track, generation: generation,
+                                installationID: installationID, startAt: initialPosition,
+                                durationMS: durationMS, sourceID: sourceID)
+            return .loaded
+        }
         let loaded = await engine.load(asset.url, identifier: track.id, startAt: initialPosition,
                                        autoplay: isPlaying, bufferDuration: extendedBuffer ? 16 : 8)
         guard generation == resolveGeneration, installationID == engineInstallationID else { return .superseded }
@@ -2005,8 +2155,8 @@ final class PlayerService: ObservableObject {
 
     private func samplePlaybackReporting() {
         guard !isScrubbing, pendingSeek == nil else { return }
-        samplePlaybackReporting(position: engine.currentPlaybackTime ?? progress,
-            advancing: isPlaying && !isBuffering && engine.state == .playing)
+        samplePlaybackReporting(position: backendTime ?? progress,
+            advancing: isPlaying && !isBuffering && (systemActive ? systemPlayer?.timeControlStatus == .playing : engine.state == .playing))
     }
 
 
@@ -2018,7 +2168,7 @@ final class PlayerService: ObservableObject {
     private func scrobbleStartIfNeeded() {
         guard let track = currentTrack else { return }
         if !isTrial { cloudHistoryReporter.begin(track) }
-        kugouReporter.begin(track: track, position: engine.currentPlaybackTime ?? progress)
+        kugouReporter.begin(track: track, position: backendTime ?? progress)
         guard historySession == nil else { return }
         let sourceID = source.sourceID > 0 ? source.sourceID : track.album.id
         historySession = historyReporter.start(trackID: track.id, sourceID: sourceID,
@@ -2028,7 +2178,7 @@ final class PlayerService: ObservableObject {
     private func scrobbleIfNeeded(completed: Bool) {
         cloudHistoryReporter.finish()
         if source.qishuiFeed != nil { qishuiContinuation.record(currentTrack, position: progress) }
-        kugouReporter.finish(position: engine.currentPlaybackTime ?? progress, completed: completed)
+        kugouReporter.finish(position: backendTime ?? progress, completed: completed)
         guard let session = historySession, !scrobbled else { return }
         scrobbled = true
         historyReporter.finish(session, playbackTime: progress, duration: duration, completed: completed)
@@ -2156,7 +2306,7 @@ final class PlayerService: ObservableObject {
 
     func finishPlaybackReporting() async {
         pause()
-        kugouReporter.finish(position: engine.currentPlaybackTime ?? progress, completed: false)
+        kugouReporter.finish(position: backendTime ?? progress, completed: false)
         await kugouReporter.waitForPendingSubmissions(timeout: 3)
     }
 
