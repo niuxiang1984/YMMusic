@@ -23,6 +23,10 @@ struct CustomUnblockSource: UnblockSource {
     func resolve(_ query: UnblockQuery, quality: AudioQuality) async throws -> UnblockStream? {
         let ids = await CustomSourceStore.shared.enabledSources.map(\.id)
         var lastError: Error?
+        // A script may quietly serve a lower tier than asked (320k for a
+        // flac24bit request). Try every source and platform and keep the
+        // stream whose probed tier is highest, instead of the first hit.
+        var best: UnblockStream?
         for sourceID in ids {
             try Task.checkCancellation()
             let runtime: LXScriptRuntime
@@ -39,7 +43,10 @@ struct CustomUnblockSource: UnblockSource {
                     guard let info = try await Self.musicInfo(platform: platform, query: query) else { continue }
                     let token = Self.token(for: quality, declared: capabilities[platform] ?? [])
                     let address = try await runtime.musicURL(platform: platform, quality: token, musicInfo: info)
-                    if let stream = await Self.stream(address, durationMS: query.durationMS) { return stream }
+                    if let stream = await Self.stream(address, durationMS: query.durationMS) {
+                        if Self.isBetter(stream, than: best, wanted: quality) { best = stream }
+                        if Self.reachesTarget(stream, wanted: quality) { return stream }
+                    }
                 } catch is CancellationError {
                     throw CancellationError()
                 } catch {
@@ -47,9 +54,31 @@ struct CustomUnblockSource: UnblockSource {
                 }
             }
         }
+        if let best { return best }
         // An error means "try again later"; only a clean miss is remembered.
         if let lastError { throw lastError }
         return nil
+    }
+
+    /// Custom streams top out at the Hi-Res label, so that is the target
+    /// when the wanted tier sits above it ("always highest" asks jymaster).
+    private static func reachesTarget(_ stream: UnblockStream, wanted: AudioQuality) -> Bool {
+        let ranks = AudioQuality.allCases
+        guard let wantedRank = ranks.firstIndex(of: wanted),
+              let hiresRank = ranks.firstIndex(of: .hires),
+              let actual = stream.quality, let actualRank = ranks.firstIndex(of: actual) else { return false }
+        return actualRank >= min(wantedRank, hiresRank) && actualRank <= wantedRank
+    }
+
+    private static func isBetter(_ stream: UnblockStream, than best: UnblockStream?, wanted: AudioQuality) -> Bool {
+        guard let best else { return true }
+        let ranks = AudioQuality.allCases
+        let wantedRank = ranks.firstIndex(of: wanted) ?? 0
+        func score(_ candidate: UnblockStream) -> (Int, Int, Int) {
+            let actualRank = candidate.quality.flatMap { ranks.firstIndex(of: $0) } ?? -1
+            return (actualRank <= wantedRank ? 1 : 0, min(actualRank, wantedRank), candidate.bitrate ?? 0)
+        }
+        return score(stream) > score(best)
     }
 
     func qualityOptions(_ query: UnblockQuery) async throws -> [AudioQualityOption] {
