@@ -167,15 +167,18 @@ struct DownloadedMusicView: View {
 
     private func downloadsHeader(tracks: [Track]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.control) {
-            HStack(alignment: .firstTextBaseline) {
+            ZStack {
                 Text(collection?.name ?? String(localized: "我的音乐"))
                     .font(Theme.Typography.title)
                     .lineLimit(1)
-                Spacer(minLength: 12)
-                Text("\(self.tracks.count) 首歌曲")
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(self.tracks.count) 首歌曲")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 12)
+                    downloadQueueButton
+                }
             }
             HStack(spacing: Theme.Spacing.small) {
                 HStack(spacing: 6) {
@@ -203,8 +206,8 @@ struct DownloadedMusicView: View {
             }
             HStack(spacing: Theme.Spacing.small) {
                 playAllButton(tracks: tracks)
+                shuffleButton(tracks: tracks)
                 Spacer(minLength: 12)
-                downloadQueueButton
             }
         }
         .padding(.horizontal, Theme.Layout.contentInset)
@@ -288,6 +291,23 @@ struct DownloadedMusicView: View {
         } label: { MusicLibraryMoreLabel() }
         .buttonStyle(.pressable)
         .accessibilityLabel("更多操作")
+    }
+
+    private func shuffleButton(tracks: [Track]) -> some View {
+        Button {
+            player.play(tracks: tracks.shuffled(), source: .none)
+        } label: {
+            Label("随机播放", systemImage: "shuffle")
+                .font(Theme.Typography.body.weight(.semibold))
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .foregroundStyle(.white)
+                .padding(.horizontal, Theme.Spacing.component)
+                .padding(.vertical, Theme.Spacing.small)
+                .background(Theme.accentGradient, in: Capsule())
+        }
+        .buttonStyle(.pressable)
+        .disabled(tracks.isEmpty)
     }
 
     private func playAllButton(tracks: [Track]) -> some View {
