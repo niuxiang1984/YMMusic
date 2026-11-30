@@ -58,10 +58,10 @@ private struct MusicLibraryContent: View {
                     Button { showImport = true } label: {
                         Label("导入外部歌单", systemImage: "square.and.arrow.down")
                     }
-                    Button { importFolderMode = false; showLocalImporter = true } label: {
+                    Button { presentLocalImporter(folder: false) } label: {
                         Label("导入歌曲", systemImage: "music.note")
                     }
-                    Button { importFolderMode = true; showLocalImporter = true } label: {
+                    Button { presentLocalImporter(folder: true) } label: {
                         Label("导入文件夹", systemImage: "folder")
                     }
                 } label: {
@@ -84,7 +84,7 @@ private struct MusicLibraryContent: View {
         // One importer for both modes: two fileImporter modifiers on the
         // same view keep each other from presenting.
         .fileImporter(isPresented: $showLocalImporter,
-                      allowedContentTypes: importFolderMode ? [.folder] : [.audio],
+                      allowedContentTypes: importFolderMode ? [.folder] : Self.importableAudioTypes,
                       allowsMultipleSelection: !importFolderMode) { result in
             guard case .success(let urls) = result, !urls.isEmpty else { return }
             if importFolderMode {
@@ -99,6 +99,24 @@ private struct MusicLibraryContent: View {
                     addImported(tracks, name: String(localized: "本地导入"))
                 }
             }
+        }
+    }
+
+    /// FLAC and friends do not always resolve to the system audio type, so
+    /// name every importable extension explicitly or those files stay
+    /// unselectable in the picker.
+    private static var importableAudioTypes: [UTType] {
+        [.audio] + ["mp3", "m4a", "aac", "flac", "wav", "aiff", "aif", "ogg", "opus", "alac", "caf"]
+            .compactMap { UTType(filenameExtension: $0) }
+    }
+
+    /// Presenting the importer in the same runloop as the menu dismissal
+    /// gets swallowed; wait for the menu to finish closing first.
+    private func presentLocalImporter(folder: Bool) {
+        importFolderMode = folder
+        Task {
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            showLocalImporter = true
         }
     }
 
