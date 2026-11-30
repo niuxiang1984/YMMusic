@@ -81,33 +81,27 @@ private struct MusicLibraryContent: View {
         .sheet(isPresented: $showImport) {
             ImportPlaylistSheet()
         }
-        // One importer for both modes: two fileImporter modifiers on the
-        // same view keep each other from presenting.
-        .fileImporter(isPresented: $showLocalImporter,
-                      allowedContentTypes: importFolderMode ? [.folder] : Self.importableAudioTypes,
-                      allowsMultipleSelection: !importFolderMode) { result in
-            guard case .success(let urls) = result, !urls.isEmpty else { return }
-            if importFolderMode {
-                guard let folder = urls.first else { return }
-                Task {
-                    let tracks = await LocalImportedMusicStore.shared.importFolder(folder)
-                    addImported(tracks, name: folder.lastPathComponent)
-                }
-            } else {
-                Task {
-                    let tracks = await LocalImportedMusicStore.shared.importFiles(urls)
-                    addImported(tracks, name: String(localized: "本地导入"))
+        // The system document picker is wrapped directly: the SwiftUI
+        // fileImporter on this page accepts selections but its Open button
+        // never completes.
+        .sheet(isPresented: $showLocalImporter) {
+            LocalDocumentPicker(folderMode: importFolderMode) { urls in
+                guard !urls.isEmpty else { return }
+                if importFolderMode {
+                    guard let folder = urls.first else { return }
+                    Task {
+                        let tracks = await LocalImportedMusicStore.shared.importFolder(folder)
+                        addImported(tracks, name: folder.lastPathComponent)
+                    }
+                } else {
+                    Task {
+                        let tracks = await LocalImportedMusicStore.shared.importFiles(urls)
+                        addImported(tracks, name: String(localized: "本地导入"))
+                    }
                 }
             }
+            .ignoresSafeArea()
         }
-    }
-
-    /// FLAC and friends do not always resolve to the system audio type, so
-    /// name every importable extension explicitly or those files stay
-    /// unselectable in the picker.
-    private static var importableAudioTypes: [UTType] {
-        [.audio] + ["mp3", "m4a", "aac", "flac", "wav", "aiff", "aif", "ogg", "opus", "alac", "caf"]
-            .compactMap { UTType(filenameExtension: $0) }
     }
 
     /// Presenting the importer in the same runloop as the menu dismissal
@@ -470,6 +464,48 @@ private struct ImportPlaylistSheet: View {
         }
         let digits = trimmed.filter(\.isNumber)
         return digits.count >= 5 ? Int(digits) : nil
+    }
+}
+
+/// UIDocumentPicker wrapper for local song/folder import. Files are copied
+/// into the app container by the picker (asCopy), folders are opened in
+/// place under their security scope.
+private struct LocalDocumentPicker: UIViewControllerRepresentable {
+    let folderMode: Bool
+    let onPick: ([URL]) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let types: [UTType] = folderMode ? [.folder] : Self.audioTypes
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: !folderMode)
+        picker.delegate = context.coordinator
+        picker.allowsMultipleSelection = !folderMode
+        picker.shouldShowFileExtensions = true
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    /// FLAC and friends do not always resolve to the system audio type, so
+    /// name every importable extension explicitly or those files stay
+    /// unselectable in the picker.
+    private static var audioTypes: [UTType] {
+        [.audio] + ["mp3", "m4a", "aac", "flac", "wav", "aiff", "aif", "ogg", "opus", "alac", "caf"]
+            .compactMap { UTType(filenameExtension: $0) }
+    }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let onPick: ([URL]) -> Void
+        init(onPick: @escaping ([URL]) -> Void) { self.onPick = onPick }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            controller.dismiss(animated: true) { self.onPick(urls) }
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            controller.dismiss(animated: true)
+        }
     }
 }
 #endif
