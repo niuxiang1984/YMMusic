@@ -684,9 +684,11 @@ struct AudioQualityOption: Identifiable, Equatable {
         let name: String
         switch quality {
         case .standard: name = "标准"
-        case .higher, .exhigh: name = "高品质"
+        case .higher: name = "更高"
+        case .exhigh: name = "极高"
         case .lossless: name = "无损"
-        case .hires: name = "高解析度无损"
+        case .hires: name = "Hi-Res"
+        case .jymaster: name = "Master"
         default: return "音质"
         }
         return titled(name, bitrate: bitrate, estimated: estimated)
@@ -704,8 +706,7 @@ struct AudioQualityOption: Identifiable, Equatable {
     static func unified(_ options: [AudioQualityOption]) -> [AudioQualityOption] {
         var result: [AudioQualityOption] = []
         for option in options.sorted(by: { (AudioQuality.allCases.firstIndex(of: $0.quality) ?? 0) < (AudioQuality.allCases.firstIndex(of: $1.quality) ?? 0) }) {
-            guard [.standard, .higher, .exhigh, .lossless, .hires].contains(option.quality) else { continue }
-            if option.quality == .exhigh { result.removeAll { $0.quality == .higher } }
+            guard [.standard, .higher, .exhigh, .lossless, .hires, .jymaster].contains(option.quality) else { continue }
             if !result.contains(where: { $0.quality == option.quality }) { result.append(option) }
         }
         return result
