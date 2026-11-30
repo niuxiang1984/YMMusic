@@ -134,7 +134,10 @@ enum LyricsMatching {
             }
             return normalized(words.map(\.text).joined()) == normalized(line.text)
         }.count
-        let wordBonus = 24 * Double(timed) / Double(lines.count)
+        // Word timing is worth a lot: a cross-platform word-timed lyric
+        // should beat the native line-only one (identity is still gated
+        // by metadataScore for search matches).
+        let wordBonus = 48 * Double(timed) / Double(lines.count)
         let translated = lines.filter { $0.translation?.isEmpty == false }.count
         return wordBonus + 2 * Double(translated) / Double(lines.count)
     }
