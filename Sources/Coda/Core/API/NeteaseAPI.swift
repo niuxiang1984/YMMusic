@@ -1190,7 +1190,9 @@ enum NeteaseAPI {
     }
 
     static func artist(id: Int) async throws -> ArtistResponse {
-        if MusicProviderContext.shared.current != .netease { return try await PlatformMusicAPI.shared.artist(id: id) }
+        if await PlatformMusicAPI.shared.artistProvider(id: id) != nil || MusicProviderContext.shared.current != .netease {
+            return try await PlatformMusicAPI.shared.artist(id: id)
+        }
         try MusicProviderContext.shared.requireNetease()
         guard id > 0 else { throw MusicProviderError.missingTrack }
         return try await eapi(ArtistResponse.self, "/v1/artist/\(id)")
@@ -1219,7 +1221,9 @@ enum NeteaseAPI {
     }
 
     static func artistAlbums(id: Int, limit: Int = 100, offset: Int = 0) async throws -> ArtistAlbumsResponse {
-        if MusicProviderContext.shared.current != .netease { return try await PlatformMusicAPI.shared.artistAlbums(id: id, limit: limit, offset: offset) }
+        if await PlatformMusicAPI.shared.artistProvider(id: id) != nil || MusicProviderContext.shared.current != .netease {
+            return try await PlatformMusicAPI.shared.artistAlbums(id: id, limit: limit, offset: offset)
+        }
         try MusicProviderContext.shared.requireNetease()
         guard id > 0 else { throw MusicProviderError.missingTrack }
         return try await eapi(ArtistAlbumsResponse.self, "/artist/albums/\(id)",

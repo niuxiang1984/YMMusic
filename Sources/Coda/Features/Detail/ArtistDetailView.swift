@@ -24,6 +24,12 @@ struct ArtistDetailView: View {
 
     private var isCompact: Bool { layout.isCompact }
 
+    /// The platform this artist belongs to; catalog artists carry their own
+    /// platform, plain NetEase IDs resolve to NetEase.
+    private var artistProvider: MusicProvider {
+        PlatformMusicAPI.shared.artistProvider(id: artistID) ?? .netease
+    }
+
     var phoneLayout = PhonePageLayout()
     private var usesPhoneHeader: Bool { phoneLayout.isEnabled }
 
@@ -144,11 +150,11 @@ struct ArtistDetailView: View {
             isFollowed = response.artist.followed || account.likedArtists.contains { $0.id == artistID }
             isLoading = false
 
-            if account.provider == .qq, account.isLoggedIn {
+            if artistProvider == .qq, account.provider == .qq, account.isLoggedIn {
                 let followed = try? await PlatformMusicAPI.shared.qqArtistFollowed(id: artistID)
                 guard refreshGate.accepts(ticket), binding == MusicProviderContext.shared.authenticationKey else { return }
                 if let followed { isFollowed = followed }
-            } else if account.isLoggedIn {
+            } else if artistProvider == account.provider, account.isLoggedIn {
                 await account.refreshSublists(force: force)
                 guard refreshGate.accepts(ticket), binding == MusicProviderContext.shared.authenticationKey else { return }
                 isFollowed = account.likedArtists.contains {
@@ -163,7 +169,7 @@ struct ArtistDetailView: View {
                 albumPages.replace(result.hotAlbums, hasMore: result.more ?? (result.hotAlbums.count == 60))
             }
             catch { errorMessage = error.localizedDescription }
-            if account.isLoggedIn && account.provider.supports(.similarArtists) {
+            if artistProvider == account.provider, account.isLoggedIn && account.provider.supports(.similarArtists) {
                 if let result = try? await NeteaseAPI.similarArtists(id: artistID) {
                     guard refreshGate.accepts(ticket), binding == MusicProviderContext.shared.authenticationKey else { return }
                     similar = result
@@ -188,7 +194,7 @@ struct ArtistDetailView: View {
             title: artist.name,
             subtitle: artist.alias.isEmpty ? String(localized: "歌手") : artist.alias.joined(separator: " / "),
             avatarURL: nil,
-            metadataText: account.provider == .netease ? "\(artist.musicSize) 首歌曲 · \(artist.albumSize) 张专辑" : "\(hotSongs.count) 首热门歌曲",
+            metadataText: artistProvider == .netease ? "\(artist.musicSize) 首歌曲 · \(artist.albumSize) 张专辑" : "\(hotSongs.count) 首热门歌曲",
             circularArtwork: true, showsAvatar: false
         ) {
             detailActions(artist)
@@ -198,7 +204,7 @@ struct ArtistDetailView: View {
     private func detailActions(_ artist: ArtistSummary, horizontalPadding: CGFloat? = nil) -> some View {
         PlaylistPrimaryActions(
             isSaved: isFollowed,
-            canSave: account.provider.supports(.collectionArtists) && account.isLoggedIn && !isLoadingFollow,
+            canSave: artistProvider == account.provider && account.provider.supports(.collectionArtists) && account.isLoggedIn && !isLoadingFollow,
             canPlay: !hotSongs.isEmpty,
             isSaving: isUpdatingFollow,
             onToggleSaved: toggleFollow,
@@ -340,7 +346,7 @@ struct ArtistSectionView: View {
         do {
             switch section {
             case .songs:
-                if MusicProviderContext.shared.current == .qishui {
+                if PlatformMusicAPI.shared.artistProvider(id: artistID) == .qishui {
                     let page = try await PlatformMusicAPI.shared.qishuiArtistTracks(id: artistID, limit: 50, offset: offset)
                     try Task.checkCancellation()
                     artistName = page.name

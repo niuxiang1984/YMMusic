@@ -198,11 +198,42 @@ final class PlatformMusicAPI {
         }
     }
 
+    private func registerQQReferences(_ song: ProviderSong) {
+        guard song.source == .qq else { return }
+        for artist in song.qqArtistReferences ?? [] {
+            let id = Self.identifier(provider: .qq, kind: "artist", value: artist.id)
+            if catalog.artists[id] == nil { catalog.artists[id] = artist }
+        }
+    }
+
+    /// The platform an artist ID belongs to, re-registering references from
+    /// the playing track or catalog songs first so cross-platform and
+    /// restored tracks resolve instead of reporting a stale source.
+    func artistProvider(id: Int) -> MusicProvider? {
+        prepareArtist(id: id)
+        return catalog.artists[id].map { source($0.source) }
+    }
+
+    private func prepareArtist(id: Int) {
+        if catalog.artists[id] == nil,
+           let current = PlayerService.shared.currentTrack,
+           current.artists.contains(where: { $0.id == id }) {
+            restore(current)
+        }
+        for song in Array(catalog.songs.values) {
+            registerKugouReferences(song)
+            registerQishuiReferences(song)
+            registerBodianReferences(song)
+            registerQQReferences(song)
+        }
+    }
+
     func restore(_ track: Track) {
         guard let song = track.platformSong else { return }
         registerKugouReferences(song)
         registerQishuiReferences(song)
         registerBodianReferences(song)
+        registerQQReferences(song)
         if song.source == .qq, let mid = song.qqAlbumMID, !mid.isEmpty {
             let id = Self.identifier(provider: .qq, kind: "album", value: mid)
             if catalog.albums[id] == nil {
@@ -822,18 +853,19 @@ final class PlatformMusicAPI {
         return .init(songs: songs, albums: albums, artists: artists, playlists: nil, songCount: nil, albumCount: nil, artistCount: nil, playlistCount: nil)
     }
     func artist(id: Int) async throws -> NeteaseAPI.ArtistResponse {
-        guard provider.supports(.artistDetail) else { throw MusicProviderError.unsupported }
-        for song in Array(catalog.songs.values) { registerKugouReferences(song) }
-        guard var item = catalog.artists[id], source(item.source) == provider else { throw MusicProviderError.missingTrack }
+        prepareArtist(id: id)
+        guard var item = catalog.artists[id] else { throw MusicProviderError.missingTrack }
+        let itemProvider = source(item.source)
+        guard itemProvider.supports(.artistDetail) else { throw MusicProviderError.unsupported }
         let ticket = MusicProviderContext.shared.ticket
-        if provider == .qishui {
+        if itemProvider == .qishui {
             let (metadata, songs) = try await QishuiMusicAPI.shared.artistDetail(item.id)
             try MusicProviderContext.shared.check(ticket)
             let summary = try Self.decode(ArtistSummary.self, ["id": id, "name": metadata?.name ?? item.name,
                 "picUrl": (metadata?.coverURL ?? item.coverURL)?.absoluteString ?? ""])
             return .init(artist: summary, hotSongs: try tracks(songs))
         }
-        if provider == .bodian {
+        if itemProvider == .bodian {
             let (metadata, description, songs) = try await BodianMusicAPI.shared.artistDetail(item.id)
             try MusicProviderContext.shared.check(ticket)
             if let metadata { catalog.artists[id] = metadata; persist() }
@@ -841,7 +873,7 @@ final class PlatformMusicAPI {
                 "picUrl": (metadata?.coverURL ?? item.coverURL)?.absoluteString ?? "", "briefDesc": description])
             return .init(artist: summary, hotSongs: try tracks(songs))
         }
-        if provider == .kugou, Int(item.id) == nil || item.coverURL == nil {
+        if itemProvider == .kugou, Int(item.id) == nil || item.coverURL == nil {
             let candidates = try await KugouMusicAPI.shared.searchArtists(keyword: item.name)
             try MusicProviderContext.shared.check(ticket)
             if let resolved = candidates.first(where: { ($0.id == item.id || $0.name.localizedCaseInsensitiveCompare(item.name) == .orderedSame) && Int($0.id) != nil && $0.coverURL != nil }) {
@@ -850,7 +882,7 @@ final class PlatformMusicAPI {
                 persist()
             }
         }
-        if provider == .qq {
+        if itemProvider == .qq {
             async let profile = try? QQMusicAPI.shared.singerProfile(mid: item.id, name: item.name)
             async let songs = QQMusicAPI.shared.artistHotSongs(mid: item.id, name: item.name)
             let (details, fetched) = try await (profile, songs)
@@ -860,7 +892,7 @@ final class PlatformMusicAPI {
             return .init(artist: summary, hotSongs: try tracks(fetched))
         }
         var songs: [ProviderSong]
-        if provider == .kugou, Int(item.id) == nil {
+        if itemProvider == .kugou, Int(item.id) == nil {
             songs = try await KugouMusicAPI.shared.searchSongs(keyword: item.name, limit: 100).filter {
                 Self.kugouReferences($0).0.contains { $0.name.localizedCaseInsensitiveCompare(item.name) == .orderedSame }
             }
@@ -869,7 +901,7 @@ final class PlatformMusicAPI {
         }
         // Numeric artist IDs can also yield an empty author response. Resolve songs
         // through search in that case, retaining only exact artist credits.
-        if provider == .kugou, songs.isEmpty {
+        if itemProvider == .kugou, songs.isEmpty {
             songs = try await KugouMusicAPI.shared.searchSongs(keyword: item.name, limit: 100).filter {
                 Self.kugouReferences($0).0.contains { $0.name.localizedCaseInsensitiveCompare(item.name) == .orderedSame }
             }
@@ -1119,7 +1151,8 @@ final class PlatformMusicAPI {
 
 extension PlatformMusicAPI {
     func qishuiArtistTracks(id: Int, limit: Int, offset: Int) async throws -> (name: String, tracks: [Track], hasMore: Bool) {
-        guard provider == .qishui, let artist = catalog.artists[id], artist.source == .qishui else {
+        prepareArtist(id: id)
+        guard let artist = catalog.artists[id], artist.source == .qishui else {
             throw MusicProviderError.missingTrack
         }
         let ticket = MusicProviderContext.shared.ticket
@@ -1129,22 +1162,24 @@ extension PlatformMusicAPI {
     }
 
     func artistAlbums(id: Int, limit: Int, offset: Int) async throws -> NeteaseAPI.ArtistAlbumsResponse {
-        guard provider.supports(.artistAlbums) else { throw MusicProviderError.unsupported }
-        guard let artist = catalog.artists[id], source(artist.source) == provider else { throw MusicProviderError.missingTrack }
+        prepareArtist(id: id)
+        guard let artist = catalog.artists[id] else { throw MusicProviderError.missingTrack }
+        let itemProvider = source(artist.source)
+        guard itemProvider.supports(.artistAlbums) else { throw MusicProviderError.unsupported }
         let ticket = MusicProviderContext.shared.ticket
         let items: [ProviderAlbum]
         let hasMore: Bool
-        if provider == .qishui {
+        if itemProvider == .qishui {
             let page = try await QishuiMusicAPI.shared.artistContent(artist.id, kind: .albums, limit: limit, offset: offset)
             items = page.items.compactMap(QishuiMusicAPI.albumMetadata)
             hasMore = page.hasMore
-        } else if provider == .bodian {
+        } else if itemProvider == .bodian {
             let page = try await BodianMusicAPI.shared.artistAlbums(artist.id, limit: limit, offset: offset)
             items = page.albums
             hasMore = page.hasMore
         } else {
             let fetched: [ProviderAlbum]
-            if provider == .qq {
+            if itemProvider == .qq {
                 fetched = try await QQMusicAPI.shared.artistAlbums(mid: artist.id, name: artist.name, limit: offset + limit + 1)
             } else {
                 fetched = try await KugouMusicAPI.shared.searchAlbums(keyword: artist.name, limit: offset + limit)
@@ -1155,7 +1190,7 @@ extension PlatformMusicAPI {
         }
         try MusicProviderContext.shared.check(ticket)
         let albums = try items.map { item in
-            let key = Self.identifier(provider: provider, kind: "album", value: item.id)
+            let key = Self.identifier(provider: itemProvider, kind: "album", value: item.id)
             catalog.albums[key] = item
             return try Self.decode(AlbumSummary.self, ["id": key, "name": item.name,
                 "picUrl": item.coverURL?.absoluteString ?? "", "artist": ["name": item.artistName],
