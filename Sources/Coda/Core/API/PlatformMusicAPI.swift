@@ -108,30 +108,6 @@ final class PlatformMusicAPI {
         var album = AlbumRef(id: 0, name: song.album, picUrl: song.coverURL?.absoluteString ?? "")
         if provider == .kugou {
             (artists, album) = Self.kugouReferences(song)
-        } else if provider == .kuwo {
-            items = await withTaskGroup(of: ProviderPlaylist.self) { group in
-                for board in KuwoMusicAPI.boards {
-                    group.addTask {
-                        ProviderPlaylist(id: board.id, name: board.name,
-                                         coverURL: await KuwoMusicAPI.chartCover(boardID: board.id), source: .kuwo)
-                    }
-                }
-                var result: [ProviderPlaylist] = []
-                for await item in group { result.append(item) }
-                return KuwoMusicAPI.boards.compactMap { board in result.first { $0.id == board.id } }
-            }
-        } else if provider == .migu {
-            items = await withTaskGroup(of: ProviderPlaylist.self) { group in
-                for board in MiguMusicAPI.boards {
-                    group.addTask {
-                        ProviderPlaylist(id: board.id, name: board.name,
-                                         coverURL: await MiguMusicAPI.chartCover(boardID: board.id), source: .migu)
-                    }
-                }
-                var result: [ProviderPlaylist] = []
-                for await item in group { result.append(item) }
-                return MiguMusicAPI.boards.compactMap { board in result.first { $0.id == board.id } }
-            }
         } else if provider == .qq {
             if let credits = song.qqArtistReferences, !credits.isEmpty {
                 artists = credits.map { artist in
@@ -308,6 +284,30 @@ final class PlatformMusicAPI {
             let charts = try await BodianMusicAPI.shared.charts()
             bodianChartPreviews = Dictionary(charts.map { ($0.playlist.bodian?.playlistID ?? "", $0.preview) }, uniquingKeysWith: { $1 })
             items = charts.map(\.playlist)
+        } else if provider == .kuwo {
+            items = await withTaskGroup(of: ProviderPlaylist.self) { group in
+                for board in KuwoMusicAPI.boards {
+                    group.addTask {
+                        ProviderPlaylist(id: board.id, name: board.name,
+                                         coverURL: await KuwoMusicAPI.chartCover(boardID: board.id), source: .kuwo)
+                    }
+                }
+                var result: [ProviderPlaylist] = []
+                for await item in group { result.append(item) }
+                return KuwoMusicAPI.boards.compactMap { board in result.first { $0.id == board.id } }
+            }
+        } else if provider == .migu {
+            items = await withTaskGroup(of: ProviderPlaylist.self) { group in
+                for board in MiguMusicAPI.boards {
+                    group.addTask {
+                        ProviderPlaylist(id: board.id, name: board.name,
+                                         coverURL: await MiguMusicAPI.chartCover(boardID: board.id), source: .migu)
+                    }
+                }
+                var result: [ProviderPlaylist] = []
+                for await item in group { result.append(item) }
+                return MiguMusicAPI.boards.compactMap { board in result.first { $0.id == board.id } }
+            }
         } else if provider == .qq {
             items = try await QQMusicAPI.shared.topLists().map { .init(id: $0.id, name: $0.name, coverURL: $0.coverURL, source: .qq) }
         } else {

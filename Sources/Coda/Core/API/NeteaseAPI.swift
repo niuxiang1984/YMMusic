@@ -365,7 +365,7 @@ enum NeteaseAPI {
             var tracks: [Track] = []
             for song in songs { tracks.append(try await PlatformMusicAPI.shared.register(song)) }
             return ("酷狗音乐歌单", tracks.first?.album.picUrl, tracks)
-        case .qishui, .bodian:
+        case .qishui, .bodian, .kuwo, .migu:
             throw MusicProviderError.missingTrack
         }
     }
