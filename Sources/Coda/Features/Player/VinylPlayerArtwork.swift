@@ -49,7 +49,8 @@ struct VinylArtworkView: View {
                     .frame(width: discSize * 0.045, height: discSize * 0.045)
                     .position(x: center.x, y: center.y)
                 TonearmView(isPlaying: isPlaying, duration: duration,
-                            size: size * tonearmScale, center: center)
+                            size: size * tonearmScale, discSize: discSize,
+                            center: center)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
@@ -175,6 +176,7 @@ private struct TonearmView: View {
     let isPlaying: Bool
     let duration: TimeInterval
     let size: CGFloat
+    let discSize: CGFloat
     let center: CGPoint
 
     var body: some View {
@@ -184,11 +186,17 @@ private struct TonearmView: View {
         let anchor = UnitPoint(x: 284.0 / 580.0, y: 724.0 / 3280.0)
         let pivotX = center.x + size * 0.5
         let pivotY = center.y - size * 0.46
-        // -5° rests fully clear of the disc; playing walks the needle from
-        // the outer groove (5°) to the inner groove (19°), stopping at
-        // the cover's edge.
+        // The tonearm keeps its own size and pivot, but its angles are
+        // solved from the disc's radius: it rests clear of the disc,
+        // lands on the outer groove, and walks to the inner groove
+        // just outside the cover as progress advances.
         let fraction = duration > 0 ? clock.progress / duration : 0
-        let angle: Double = isPlaying ? 5 + 14 * min(max(fraction, 0), 1) : -5
+        let restAngle = angle(forRadius: discSize / 2 + size * 0.055)
+        let startAngle = angle(forRadius: discSize * 0.458)
+        let endAngle = angle(forRadius: discSize * 0.325)
+        let angle: Double = isPlaying
+            ? startAngle + (endAngle - startAngle) * min(max(fraction, 0), 1)
+            : restAngle
         return Image("VinylTonearm")
             .resizable()
             .scaledToFit()
@@ -199,6 +207,38 @@ private struct TonearmView: View {
             // Animate only the play/pause swing; progress-driven movement
             // follows the clock directly without restarting an animation.
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: isPlaying)
+    }
+
+    /// Rotation angle that puts the needle tip at the given distance
+    /// from the disc center. The needle tip sits at (260, 3245) in the
+    /// artwork's 580x3280 coordinates, relative to the pivot (284, 724).
+    private func angle(forRadius target: CGFloat) -> Double {
+        let scale = Double(size) * 0.76 / 3280
+        let needleX = Double(260 - 284) * scale
+        let needleY = Double(3245 - 724) * scale
+        let pivotX = Double(size) * 0.5
+        let pivotY = Double(size) * -0.46
+        let a = pivotX * needleX + pivotY * needleY
+        let b = pivotY * needleX - pivotX * needleY
+        let targetValue = Double(target)
+        let c = (targetValue * targetValue - pivotX * pivotX - pivotY * pivotY
+            - needleX * needleX - needleY * needleY) / 2
+        let magnitude = hypot(a, b)
+        guard magnitude > 0 else { return 5 }
+        let ratio = min(max(c / magnitude, -1), 1)
+        let phase = atan2(b, a)
+        let offset = acos(ratio)
+        let candidates = [phase + offset, phase - offset].map {
+            normalizedDegrees($0 * 180 / Double.pi)
+        }
+        return candidates.min { abs($0 - 5) < abs($1 - 5) } ?? 5
+    }
+
+    private func normalizedDegrees(_ degrees: Double) -> Double {
+        var value = degrees.truncatingRemainder(dividingBy: 360)
+        if value > 180 { value -= 360 }
+        if value < -180 { value += 360 }
+        return value
     }
 }
 
