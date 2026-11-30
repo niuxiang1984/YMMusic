@@ -983,7 +983,7 @@ struct NowPlayingView: View {
                 if isVinyl {
                     VinylArtworkView(image: artworkImage, isPlaying: player.isPlaying,
                                      duration: player.duration,
-                                     discScale: 1.03, verticalOffset: 0, tonearmScale: 0.87)
+                                     discScale: 0.935, verticalOffset: 0, tonearmScale: 0.87, tonearmPivotXOffset: 0.04)
                         .frame(width: coverSize, height: coverSize)
                         .accessibilityIdentifier("landscapePlayerArtwork")
                 } else {

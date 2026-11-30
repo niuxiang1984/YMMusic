@@ -18,6 +18,8 @@ struct VinylArtworkView: View {
     /// Tonearm geometry scale; landscape keeps the tonearm at its
     /// earlier size while the disc grows.
     var tonearmScale: CGFloat = 0.80
+    /// Tonearm pivot shift right, as a fraction of the shorter side.
+    var tonearmPivotXOffset: CGFloat = 0
 
     var body: some View {
         GeometryReader { geometry in
@@ -50,7 +52,8 @@ struct VinylArtworkView: View {
                     .position(x: center.x, y: center.y)
                 TonearmView(isPlaying: isPlaying, duration: duration,
                             size: size * tonearmScale, discSize: discSize,
-                            center: center)
+                            center: center,
+                            pivotXOffset: size * tonearmPivotXOffset)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
@@ -90,7 +93,7 @@ private final class SpinningCoverView: UIView {
     private let backgroundLayer = CAShapeLayer()
     private let ringLayer = CAShapeLayer()
     private var hasArtwork = false
-    private var placeholderDiameter: CGFloat = 0
+    private var placeholderSide: CGFloat = 0
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -111,16 +114,30 @@ private final class SpinningCoverView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let diameter = bounds.width
-        imageView.frame = bounds
-        imageView.layer.cornerRadius = diameter / 2
         backgroundLayer.path = UIBezierPath(ovalIn: bounds).cgPath
         let discSize = diameter / 0.63
         let padding = max(3, discSize * 0.03)
         ringLayer.lineWidth = max(1, discSize * 0.002)
         ringLayer.path = UIBezierPath(ovalIn: bounds.insetBy(dx: padding, dy: padding)).cgPath
-        if !hasArtwork, placeholderDiameter != diameter {
-            placeholderDiameter = diameter
-            imageView.image = placeholderImage(diameter: diameter)
+        if hasArtwork {
+            imageView.frame = bounds
+            imageView.contentMode = .scaleAspectFill
+            imageView.clipsToBounds = true
+            imageView.layer.cornerRadius = diameter / 2
+        } else {
+            // Size the placeholder note to the blank circle inside the
+            // disc's etched text (hole diameter 420 of the 976 disc).
+            let side = discSize * 420 / 976
+            imageView.frame = CGRect(x: (diameter - side) / 2,
+                                     y: (diameter - side) / 2,
+                                     width: side, height: side)
+            imageView.contentMode = .scaleAspectFit
+            imageView.clipsToBounds = false
+            imageView.layer.cornerRadius = 0
+            if placeholderSide != side {
+                placeholderSide = side
+                imageView.image = placeholderImage(side: side)
+            }
         }
     }
 
@@ -130,9 +147,9 @@ private final class SpinningCoverView: UIView {
             imageView.image = image
         } else {
             hasArtwork = false
-            placeholderDiameter = 0
-            setNeedsLayout()
+            placeholderSide = 0
         }
+        setNeedsLayout()
     }
 
     func setSpinning(_ spinning: Bool) {
@@ -159,8 +176,8 @@ private final class SpinningCoverView: UIView {
         }
     }
 
-    private func placeholderImage(diameter: CGFloat) -> UIImage? {
-        let configuration = UIImage.SymbolConfiguration(pointSize: diameter * 0.19, weight: .light)
+    private func placeholderImage(side: CGFloat) -> UIImage? {
+        let configuration = UIImage.SymbolConfiguration(pointSize: side, weight: .light)
         return UIImage(systemName: "music.note", withConfiguration: configuration)?
             .withTintColor(.white.withAlphaComponent(0.35), renderingMode: .alwaysOriginal)
     }
@@ -178,13 +195,14 @@ private struct TonearmView: View {
     let size: CGFloat
     let discSize: CGFloat
     let center: CGPoint
+    let pivotXOffset: CGFloat
 
     var body: some View {
         // Tonearm artwork is 580x3280 with its pivot at (284, 724).
         let height = size * 0.76
         let width = height * 580 / 3280
         let anchor = UnitPoint(x: 284.0 / 580.0, y: 724.0 / 3280.0)
-        let pivotX = center.x + size * 0.5
+        let pivotX = center.x + size * 0.5 + pivotXOffset
         let pivotY = center.y - size * 0.46
         // The tonearm keeps its own size and pivot, but its angles are
         // solved from the disc's radius: it rests clear of the disc,
@@ -216,7 +234,7 @@ private struct TonearmView: View {
         let scale = Double(size) * 0.76 / 3280
         let needleX = Double(260 - 284) * scale
         let needleY = Double(3245 - 724) * scale
-        let pivotX = Double(size) * 0.5
+        let pivotX = Double(size) * 0.5 + Double(pivotXOffset)
         let pivotY = Double(size) * -0.46
         let a = pivotX * needleX + pivotY * needleY
         let b = pivotY * needleX - pivotX * needleY
