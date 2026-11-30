@@ -300,7 +300,9 @@ struct IOSMiniPlayerBar: View {
     }
 
     private var artworkSize: CGFloat {
-        presentation.isInline ? 30 : 40
+        // Expanded bar cover sits a little smaller; the minimized inline
+        // accessory keeps its size.
+        presentation.isInline ? 30 : 36
     }
 
     /// 36pt hit area with a `.title3`-sized (20pt) symbol.
