@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 #if os(iOS)
 /// Vinyl player style: the drawn disc + tonearm artwork. Only the cover
@@ -14,6 +15,9 @@ struct VinylArtworkView: View {
     /// Vertical center offset as a fraction of the shorter side;
     /// landscape centers the disc and tonearm with 0.
     var verticalOffset: CGFloat = 0.06
+    /// Tonearm geometry scale; landscape keeps the tonearm at its
+    /// earlier size while the disc grows.
+    var tonearmScale: CGFloat = 0.80
 
     var body: some View {
         GeometryReader { geometry in
@@ -45,78 +49,119 @@ struct VinylArtworkView: View {
                     .frame(width: discSize * 0.045, height: discSize * 0.045)
                     .position(x: center.x, y: center.y)
                 TonearmView(isPlaying: isPlaying, duration: duration,
-                            size: discSize, center: center)
+                            size: size * tonearmScale, center: center)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
     }
 }
 
-/// The center cover, spinning while playing. Its TimelineView is scoped
-/// to this view alone, and the cover is rasterized once via drawingGroup
-/// so each frame only rotates a cached layer.
-private struct SpinningCover: View {
+/// The center cover, spinning while playing. Rotation runs as a Core
+/// Animation layer animation, so the compositor turns a cached layer
+/// without any per-frame SwiftUI re-rendering.
+private struct SpinningCover: UIViewRepresentable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let image: PlatformImage?
     let isPlaying: Bool
     let size: CGFloat
 
-    @State private var accumulatedAngle: Double = 0
-    @State private var playingSince: Date?
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 120.0,
-                                paused: !isPlaying || reduceMotion)) { timeline in
-            cover
-                .drawingGroup()
-                .rotationEffect(.degrees(spinAngle(at: timeline.date)))
-        }
-        .onAppear { updateSpinClock(playing: isPlaying && !reduceMotion) }
-        .onChange(of: isPlaying) { playing in
-            updateSpinClock(playing: playing && !reduceMotion)
-        }
-        .onChange(of: reduceMotion) { reduced in
-            updateSpinClock(playing: isPlaying && !reduced)
-        }
+    func makeUIView(context: Context) -> SpinningCoverView {
+        let view = SpinningCoverView()
+        view.setImage(image)
+        view.setSpinning(isPlaying && !reduceMotion)
+        return view
     }
 
-    private var cover: some View {
+    func updateUIView(_ view: SpinningCoverView, context: Context) {
+        view.setImage(image)
+        view.setSpinning(isPlaying && !reduceMotion)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: SpinningCoverView, context: Context) -> CGSize? {
         let diameter = size * 0.63
-        return ZStack {
-            Circle().fill(Color.white.opacity(0.08))
-            if let image {
-                Image(platformImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-            } else {
-                Image(systemName: "music.note")
-                    .font(.system(size: size * 0.12, weight: .light))
-                    .foregroundStyle(.white.opacity(0.35))
-            }
-        }
-        .frame(width: diameter, height: diameter)
-        .clipShape(Circle())
-        .overlay {
-            Circle()
-                .stroke(Color.white.opacity(0.24), lineWidth: max(1, size * 0.002))
-                .padding(max(3, size * 0.03))
+        return CGSize(width: diameter, height: diameter)
+    }
+}
+
+private final class SpinningCoverView: UIView {
+    private let imageView = UIImageView()
+    private let backgroundLayer = CAShapeLayer()
+    private let ringLayer = CAShapeLayer()
+    private var hasArtwork = false
+    private var placeholderDiameter: CGFloat = 0
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundLayer.fillColor = UIColor.white.withAlphaComponent(0.08).cgColor
+        layer.addSublayer(backgroundLayer)
+        imageView.contentMode = .scaleAspectFill
+        imageView.clipsToBounds = true
+        addSubview(imageView)
+        ringLayer.fillColor = UIColor.clear.cgColor
+        ringLayer.strokeColor = UIColor.white.withAlphaComponent(0.24).cgColor
+        layer.addSublayer(ringLayer)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let diameter = bounds.width
+        imageView.frame = bounds
+        imageView.layer.cornerRadius = diameter / 2
+        backgroundLayer.path = UIBezierPath(ovalIn: bounds).cgPath
+        let discSize = diameter / 0.63
+        let padding = max(3, discSize * 0.03)
+        ringLayer.lineWidth = max(1, discSize * 0.002)
+        ringLayer.path = UIBezierPath(ovalIn: bounds.insetBy(dx: padding, dy: padding)).cgPath
+        if !hasArtwork, placeholderDiameter != diameter {
+            placeholderDiameter = diameter
+            imageView.image = placeholderImage(diameter: diameter)
         }
     }
 
-    private func spinAngle(at date: Date) -> Double {
-        guard let playingSince else { return accumulatedAngle }
-        return accumulatedAngle + date.timeIntervalSince(playingSince) * 36
-    }
-
-    private func updateSpinClock(playing: Bool) {
-        let now = Date()
-        if playing {
-            if playingSince == nil { playingSince = now }
+    func setImage(_ image: UIImage?) {
+        if let image {
+            hasArtwork = true
+            imageView.image = image
         } else {
-            accumulatedAngle = spinAngle(at: now)
-            playingSince = nil
+            hasArtwork = false
+            placeholderDiameter = 0
+            setNeedsLayout()
         }
+    }
+
+    func setSpinning(_ spinning: Bool) {
+        if layer.animation(forKey: "spin") == nil {
+            let animation = CABasicAnimation(keyPath: "transform.rotation.z")
+            animation.byValue = Double.pi * 2
+            animation.duration = 10
+            animation.repeatCount = .infinity
+            animation.isRemovedOnCompletion = false
+            animation.timingFunction = CAMediaTimingFunction(name: .linear)
+            layer.add(animation, forKey: "spin")
+            layer.speed = 0
+            layer.timeOffset = 0
+        }
+        if spinning, layer.speed == 0 {
+            let pausedTime = layer.timeOffset
+            layer.speed = 1
+            layer.timeOffset = 0
+            layer.beginTime = 0
+            layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - pausedTime
+        } else if !spinning, layer.speed != 0 {
+            layer.timeOffset = layer.convertTime(CACurrentMediaTime(), from: nil)
+            layer.speed = 0
+        }
+    }
+
+    private func placeholderImage(diameter: CGFloat) -> UIImage? {
+        let configuration = UIImage.SymbolConfiguration(pointSize: diameter * 0.19, weight: .light)
+        return UIImage(systemName: "music.note", withConfiguration: configuration)?
+            .withTintColor(.white.withAlphaComponent(0.35), renderingMode: .alwaysOriginal)
     }
 }
 
