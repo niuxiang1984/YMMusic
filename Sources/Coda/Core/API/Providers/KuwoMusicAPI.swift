@@ -38,7 +38,7 @@ enum KuwoMusicAPI {
         let artist = clean((item["ARTIST"] as? String) ?? (item["artist"] as? String) ?? "")
         let album = clean((item["ALBUM"] as? String) ?? (item["album"] as? String) ?? "")
         let duration = Double((item["DURATION"] as? String) ?? "") ?? (item["duration"] as? Double) ?? 0
-        let pic = (item["pic"] as? String) ?? (item["web_albumpic_short"] as? String) ?? ""
+        let pic = (item["pic"] as? String) ?? (item["albumpic"] as? String) ?? (item["web_albumpic_short"] as? String) ?? ""
         let cover = pic.hasPrefix("http") ? URL(string: pic) : nil
         return ProviderSong(id: rid, name: name, artists: artist, album: album,
                             coverURL: cover, duration: duration, source: .kuwo)
@@ -84,6 +84,38 @@ enum KuwoMusicAPI {
     }
 
     /// The community parse endpoint redirects to the audio file.
+    static func recommendedPlaylists(limit: Int = 30) async throws -> [ProviderPlaylist] {
+        var components = URLComponents(string: "https://wapi.kuwo.cn/api/pc/classify/playlist/getRcmPlayList")!
+        components.queryItems = [
+            .init(name: "loginUid", value: "0"), .init(name: "loginSid", value: "0"),
+            .init(name: "appUid", value: "76039576"), .init(name: "pn", value: "1"),
+            .init(name: "rn", value: String(limit)), .init(name: "order", value: "hot"),
+        ]
+        let data = try await request(components.url!)
+        let items = ((data["data"] as? [String: Any])?["data"] as? [[String: Any]]) ?? []
+        return items.compactMap { item in
+            guard let id = Int((item["id"] as? String) ?? ""), id > 0,
+                  let name = item["name"] as? String, !name.isEmpty else { return nil }
+            let img = item["img"] as? String ?? ""
+            return ProviderPlaylist(id: id, name: clean(name),
+                                    coverURL: img.hasPrefix("http") ? URL(string: img) : nil,
+                                    source: .kuwo)
+        }
+    }
+
+    static func playlistSongs(pid: Int) async throws -> [ProviderSong] {
+        var components = URLComponents(string: "https://nplserver.kuwo.cn/pl.svc")!
+        components.queryItems = [
+            .init(name: "op", value: "getlistinfo"), .init(name: "pid", value: String(pid)),
+            .init(name: "pn", value: "0"), .init(name: "rn", value: "200"),
+            .init(name: "encode", value: "utf8"), .init(name: "keyset", value: "pl2012"),
+            .init(name: "identity", value: "kuwo"), .init(name: "newver", value: "1"),
+        ]
+        let data = try await request(components.url!)
+        let items = (data["musiclist"] as? [[String: Any]]) ?? []
+        return items.compactMap(song(from:))
+    }
+
     static func playbackURL(rid: Int) -> String {
         "https://musicapi.haitangw.net/music/kw.php?type=mp3&id=\(rid)&level=exhigh"
     }

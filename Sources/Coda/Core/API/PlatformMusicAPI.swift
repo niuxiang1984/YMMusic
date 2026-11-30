@@ -254,6 +254,8 @@ final class PlatformMusicAPI {
         if provider == .qishui { items = try await QishuiMusicAPI.shared.recommendedPlaylists(limit: limit) }
         else if provider == .bodian { items = try await BodianMusicAPI.shared.recommendedPlaylists(limit: limit) }
         else if provider == .qq { items = try await qqRecommendedPlaylists(limit: limit) }
+        else if provider == .kuwo { items = try await KuwoMusicAPI.recommendedPlaylists(limit: limit) }
+        else if provider == .migu { items = try await MiguMusicAPI.recommendedPlaylists(limit: limit) }
         else { items = try await KugouMusicAPI.shared.recommendPlaylists(limit: limit) }
         try MusicProviderContext.shared.check(ticket)
         return try items.map { try playlist($0) }
@@ -433,9 +435,13 @@ final class PlatformMusicAPI {
             item.isSubscribed = AccountStore.shared.subscribedPlaylists.contains { $0.id == id }
             }
         } else if provider == .kuwo {
-            songs = try await KuwoMusicAPI.chartSongs(boardID: item.id)
+            songs = catalog.charts.contains(id)
+                ? try await KuwoMusicAPI.chartSongs(boardID: item.id)
+                : try await KuwoMusicAPI.playlistSongs(pid: item.id)
         } else if provider == .migu {
-            songs = try await MiguMusicAPI.chartSongs(boardID: item.id)
+            songs = catalog.charts.contains(id)
+                ? try await MiguMusicAPI.chartSongs(boardID: item.id)
+                : try await MiguMusicAPI.playlistSongs(playlistID: item.id)
         } else if catalog.charts.contains(id) {
             songs = try await (provider == .qq ? QQMusicAPI.shared.topListSongs(topid: item.id, limit: 100) : KugouMusicAPI.shared.rankSongs(rankID: item.id))
         } else {

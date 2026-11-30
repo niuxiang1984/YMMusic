@@ -84,6 +84,36 @@ enum MiguMusicAPI {
         return URL(string: pic)
     }
 
+    static func recommendedPlaylists(limit: Int = 30) async throws -> [ProviderPlaylist] {
+        var components = URLComponents(string: "https://app.c.nf.migu.cn/MIGUM2.0/v1.0/content/querycontentbyId.do")!
+        components.queryItems = [
+            .init(name: "columnId", value: "15127315"), .init(name: "pageNo", value: "1"),
+            .init(name: "pageSize", value: String(limit)),
+        ]
+        let data = try await request(components.url!)
+        let contents = ((data["columnInfo"] as? [String: Any])?["contents"] as? [[String: Any]]) ?? []
+        return contents.compactMap { entry in
+            guard let info = entry["objectInfo"] as? [String: Any],
+                  let id = Int((info["musicListId"] as? String) ?? ""), id > 0,
+                  let name = info["title"] as? String, !name.isEmpty else { return nil }
+            let img = ((info["imgItem"] as? [String: Any])?["img"] as? String) ?? ""
+            return ProviderPlaylist(id: id, name: name,
+                                    coverURL: img.hasPrefix("http") ? URL(string: img) : nil,
+                                    source: .migu)
+        }
+    }
+
+    static func playlistSongs(playlistID: Int) async throws -> [ProviderSong] {
+        var components = URLComponents(string: "https://app.c.nf.migu.cn/MIGUM3.0/resource/playlist/song/v2.0")!
+        components.queryItems = [
+            .init(name: "playlistId", value: String(playlistID)),
+            .init(name: "pageNo", value: "1"), .init(name: "pageSize", value: "200"),
+        ]
+        let data = try await request(components.url!)
+        let items = ((data["data"] as? [String: Any])?["songList"] as? [[String: Any]]) ?? []
+        return items.compactMap(song(from:))
+    }
+
     private static func firstURL(_ value: Any) -> String? {
         if let text = value as? String, text.hasPrefix("http"),
            ["mp3", "flac", "m4a"].contains(where: { text.lowercased().contains(".\($0)") }) {
