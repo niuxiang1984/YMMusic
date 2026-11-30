@@ -929,6 +929,28 @@ enum NeteaseAPI {
             return try await genericDownloadResource(url: source.url, track: track, level: level, accountScope: accountScope)
         }
         #endif
+        // The download endpoints answer one exact tier and fail when it is
+        // not offered (jymaster downloads need more than playback does), so
+        // step down tier by tier like playback instead of giving up.
+        let requested = AudioQuality(rawValue: level) ?? .exhigh
+        let ranks = AudioQuality.allCases
+        let requestedRank = ranks.firstIndex(of: requested) ?? 0
+        let candidates = ([requested] + [AudioQuality.hires, .lossless, .exhigh, .higher, .standard]
+            .filter { (ranks.firstIndex(of: $0) ?? 0) < requestedRank })
+        var lastError: Error?
+        for candidate in candidates {
+            do {
+                return try await platformDownloadResource(track: track, level: candidate.rawValue,
+                                                          accountScope: accountScope, client: client)
+            } catch {
+                lastError = error
+            }
+        }
+        throw lastError ?? OfflineAudioError.unavailable
+    }
+
+    private static func platformDownloadResource(track: Track, level: String, accountScope: String,
+                                                 client: NeteaseClient) async throws -> OfflineAudioResource {
         if track.sourceProvider == .kugou { return try await PlatformMusicAPI.shared.downloadResource(track: track, level: level, accountScope: accountScope) }
         if track.sourceProvider == .netease {
             let effectiveClient = MusicProviderContext.shared.current == .netease
