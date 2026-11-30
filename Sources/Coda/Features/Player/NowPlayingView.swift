@@ -1843,6 +1843,7 @@ struct NowPlayingTrackMoreMenu: View {
     /// grouped entries open a second-level panel instead of a system menu
     /// that truncates the list.
     private var morePanelView: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 switch morePanel {
@@ -1883,16 +1884,21 @@ struct NowPlayingTrackMoreMenu: View {
                 }
             }
             .padding(.vertical, 8)
+            .id("morePanelTop")
+        }
+        .onAppear { proxy.scrollTo("morePanelTop", anchor: .top) }
+        .onChange(of: morePanel) { _ in proxy.scrollTo("morePanelTop", anchor: .top) }
         }
         .frame(width: 320, height: morePanelHeight)
         .preferredColorScheme(.dark)
     }
 
     private var morePanelHeight: CGFloat {
-        // Every panel keeps the same height so the popover frame never
-        // shifts when a second-level panel opens, but the height is capped
-        // to the screen so the popover never runs off the top in landscape.
-        min(540, max(260, UIScreen.main.bounds.height - 64))
+        // The popover frame follows the screen height so it always fits
+        // on screen; the options themselves are not cut off, they scroll
+        // inside starting from the first option. Every panel uses the
+        // same height so the frame never shifts between panels.
+        min(560, max(260, UIScreen.main.bounds.height - 64))
     }
 
     @ViewBuilder
