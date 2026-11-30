@@ -69,6 +69,24 @@ struct Track: Codable, Hashable, Identifiable {
         case tns, fee, mv, no, cd, noCopyrightRcmd, pc, privilege
     }
 
+    init(localID: Int, name: String, artist: String, albumName: String, coverURL: String?, durationMS: Int) {
+        id = localID
+        self.name = name
+        platformSong = nil
+        artists = artist.isEmpty ? [] : [ArtistRef(id: 0, name: artist)]
+        album = AlbumRef(id: 0, name: albumName, picUrl: coverURL)
+        self.durationMS = durationMS
+        alias = []
+        transNames = []
+        fee = 0
+        mvID = 0
+        trackNo = 0
+        disc = nil
+        noCopyright = false
+        isCloud = false
+        embeddedPrivilege = nil
+    }
+
     init(id: Int, song: ProviderSong, artists: [ArtistRef], album: AlbumRef) {
         self.id = id
         name = song.name

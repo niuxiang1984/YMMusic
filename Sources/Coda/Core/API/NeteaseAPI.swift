@@ -1076,6 +1076,9 @@ enum NeteaseAPI {
 
     /// Same EAPI route, parameters and fallback contract as MeloX's neteaseLyrics.
     static func lyric(id: Int, using client: NeteaseClient = .shared) async throws -> LyricResponse {
+        if id < 0, let text = await LocalImportedMusicStore.shared.lyric(forTrackID: id) {
+            return LyricResponse(lrc: .init(lyric: text), tlyric: nil, romalrc: nil, yrc: nil, ytlrc: nil, yromalrc: nil)
+        }
         try MusicProviderContext.shared.requireNetease()
         guard id > 0 else { throw MusicProviderError.missingTrack }
         do {

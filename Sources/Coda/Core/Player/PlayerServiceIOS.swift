@@ -1189,6 +1189,11 @@ final class PlayerService: ObservableObject {
                                 localLease: OfflinePlaybackLease? = nil,
                                 skipsLocalCopies: Bool = false,
                                 resumeAt: TimeInterval = 0) async {
+        if let localURL = LocalImportedMusicStore.shared.fileURL(forTrackID: track.id) {
+            _ = await installResolvedAsset(AVURLAsset(url: localURL), for: track,
+                                           generation: generation, durationMS: nil, resumeAt: resumeAt)
+            return
+        }
         let settings = SettingsManager.shared
         // A downloaded copy that meets the chosen quality plays at once;
         // resolving the network tier first only adds seconds of buffering

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// 音乐库 tab: local favorites and playlists, modeled on Sollin's library
 /// page. Favorites live on-device, so nothing here needs an account.
@@ -21,6 +22,8 @@ private struct MusicLibraryContent: View {
     @Environment(\.openDestination) private var openDestination
     @State private var showCreate = false
     @State private var showImport = false
+    @State private var showImportSongs = false
+    @State private var showImportFolder = false
     @State private var newPlaylistName = ""
     private let player = PlayerService.shared
     private var phoneLayout = PhonePageLayout()
@@ -55,6 +58,12 @@ private struct MusicLibraryContent: View {
                     Button { showImport = true } label: {
                         Label("导入外部歌单", systemImage: "square.and.arrow.down")
                     }
+                    Button { showImportSongs = true } label: {
+                        Label("导入歌曲", systemImage: "music.note")
+                    }
+                    Button { showImportFolder = true } label: {
+                        Label("导入文件夹", systemImage: "folder")
+                    }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
@@ -72,6 +81,36 @@ private struct MusicLibraryContent: View {
         .sheet(isPresented: $showImport) {
             ImportPlaylistSheet()
         }
+        .fileImporter(isPresented: $showImportSongs, allowedContentTypes: [.audio],
+                      allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            Task {
+                let tracks = await LocalImportedMusicStore.shared.importFiles(urls)
+                addImported(tracks, name: String(localized: "本地导入"))
+            }
+        }
+        .fileImporter(isPresented: $showImportFolder, allowedContentTypes: [.folder],
+                      allowsMultipleSelection: false) { result in
+            guard case .success(let urls) = result, let folder = urls.first else { return }
+            Task {
+                let tracks = await LocalImportedMusicStore.shared.importFolder(folder)
+                addImported(tracks, name: folder.lastPathComponent)
+            }
+        }
+    }
+
+    private func addImported(_ tracks: [Track], name: String) {
+        guard !tracks.isEmpty else {
+            ToastCenter.shared.show(String(localized: "没有可导入的歌曲"))
+            return
+        }
+        if let existing = localPlaylists.playlists.first(where: { $0.name == name && $0.sourceLabel == "本地导入" }) {
+            for track in tracks { localPlaylists.addTrack(track, to: existing.id) }
+        } else {
+            localPlaylists.addImported(LocalPlaylist(name: name, coverURL: tracks.first?.album.picUrl,
+                                                     tracks: tracks, sourceLabel: "本地导入"))
+        }
+        ToastCenter.shared.show(String(localized: "已导入 \(tracks.count) 首歌曲"))
     }
 
     private var playlistsSection: some View {
