@@ -36,13 +36,14 @@ struct QishuiHomeView: View {
                 }
                 #endif
                 #if os(iOS)
+                HomeDiscoverySections(model: discovery, songRows: false)
                 HomeToplistsSection(model: charts, contentInset: layout.contentInset)
                 listeningModes
                 #else
                 listeningModes
                 HomeToplistsSection(model: charts, contentInset: layout.contentInset)
-                #endif
                 HomeDiscoverySections(model: discovery, songRows: false)
+                #endif
                 PlayerClearanceSpacer()
             }
             .pageHeaderTopPadding(layout.contentInset)

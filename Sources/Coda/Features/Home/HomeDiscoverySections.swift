@@ -4,6 +4,8 @@ struct HomeDiscoverySections: View {
     @ObservedObject var model: HomeDiscoveryModel
     /// Song-row slots sit above the toplists; playlist and radio shelves stay below.
     let songRows: Bool
+    /// When set, only this slot renders (the home's top shelf on iOS).
+    var onlySlot: HomeDiscoverySlot? = nil
     @EnvironmentObject private var account: AccountStore
     @Environment(\.openDestination) private var openDestination
 
@@ -26,7 +28,7 @@ struct HomeDiscoverySections: View {
                             .frame(maxWidth: .infinity, minHeight: 120)
                             .accessibilityLabel("正在加载电台")
                     } else {
-                        MusicLibraryLoadingView(rowsPerColumn: 3, scrollsHorizontally: true,
+                        MusicLibraryLoadingView(rowsPerColumn: songRowLimit, scrollsHorizontally: true,
                                                 showsHorizontalPanel: false,
                                                 horizontalInset: Theme.Layout.trackListInset,
                                         fixedColumnWidth: Theme.Layout.homeSongColumnWidth)
@@ -57,6 +59,15 @@ struct HomeDiscoverySections: View {
     /// Bodian's module list varies by account; hide the modules it did not send.
     private var visibleSlots: [HomeDiscoverySlot] {
         account.provider.homeDiscoverySlots.filter { slot in
+            if let onlySlot {
+                guard slot == onlySlot else { return false }
+                return model.loadingSlots.contains(slot) || model.failedSlots.contains(slot)
+                    || (model.contents[slot].map { !$0.isEmpty } ?? false)
+            }
+            #if os(iOS)
+            // The top shelf renders separately above the toplists.
+            if slot == topSlot { return false }
+            #endif
             guard slot.showsSongRows == songRows else { return false }
             #if os(iOS)
             // The iOS home shows platform content directly; login-only modules stay hidden.
@@ -66,6 +77,18 @@ struct HomeDiscoverySections: View {
             if !account.isLoggedIn, slot.requiresLogin(on: account.provider) { return true }
             return model.contents[slot].map { !$0.isEmpty } ?? false
         }
+    }
+
+    private var topSlot: HomeDiscoverySlot {
+        account.provider == .bodian ? .treasurePlaylists : .playlists
+    }
+
+    private var songRowLimit: Int {
+        #if os(iOS)
+        1
+        #else
+        3
+        #endif
     }
 
     @ViewBuilder
@@ -78,7 +101,7 @@ struct HomeDiscoverySections: View {
                 .padding(.bottom, Theme.Spacing.control)
                 .padding(.horizontal, Theme.Layout.contentInset)
             MusicTrackPanel(tracks: songs, scrollsHorizontally: true,
-                            horizontalRowLimit: 3, horizontalInset: Theme.Layout.trackListInset, fixedColumnWidth: Theme.Layout.homeSongColumnWidth,
+                            horizontalRowLimit: songRowLimit, horizontalInset: Theme.Layout.trackListInset, fixedColumnWidth: Theme.Layout.homeSongColumnWidth,
                             showsHorizontalPanel: false, showsRowSeparators: false)
         case .playlists(let playlists):
             HomeCoverShelf(items: playlists, cardWidth: HomeLayout.coverSize) { playlist in

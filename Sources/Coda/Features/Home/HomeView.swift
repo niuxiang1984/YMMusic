@@ -501,6 +501,10 @@ private struct StandardHomeView: View {
                 }
             }
             #endif
+            #if os(iOS)
+            HomeDiscoverySections(model: discovery, songRows: false,
+                                  onlySlot: account.provider == .bodian ? .treasurePlaylists : .playlists)
+            #endif
             if toplistsFirst {
                 HomeToplistsSection(model: model, contentInset: phoneLayout.contentInset)
             }
@@ -584,6 +588,14 @@ private struct StandardHomeView: View {
             && account.provider.supports(.dailySongs)
     }
 
+    private var homeSongRowLimit: Int {
+        #if os(iOS)
+        1
+        #else
+        3
+        #endif
+    }
+
     private var dailySongRows: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
@@ -618,7 +630,7 @@ private struct StandardHomeView: View {
                 .padding(.bottom, Theme.Spacing.control)
                 .padding(.horizontal, phoneLayout.contentInset)
             if dailySongs.value.isEmpty, model.loadingModules.contains(.features) {
-                MusicLibraryLoadingView(rowsPerColumn: 3, scrollsHorizontally: true,
+                MusicLibraryLoadingView(rowsPerColumn: homeSongRowLimit, scrollsHorizontally: true,
                                         showsHorizontalPanel: false,
                                         horizontalInset: Theme.Layout.trackListInset,
                                         fixedColumnWidth: Theme.Layout.homeSongColumnWidth)
@@ -628,7 +640,7 @@ private struct StandardHomeView: View {
                     .frame(maxWidth: .infinity, minHeight: 120)
             } else {
                 MusicTrackPanel(tracks: dailySongs.value, scrollsHorizontally: true,
-                                horizontalRowLimit: 3, horizontalInset: Theme.Layout.trackListInset, fixedColumnWidth: Theme.Layout.homeSongColumnWidth,
+                                horizontalRowLimit: homeSongRowLimit, horizontalInset: Theme.Layout.trackListInset, fixedColumnWidth: Theme.Layout.homeSongColumnWidth,
                                 showsHorizontalPanel: false, source: .daily, context: .daily,
                                 showsRowSeparators: false)
             }
