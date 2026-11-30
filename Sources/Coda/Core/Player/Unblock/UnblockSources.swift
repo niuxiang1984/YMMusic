@@ -106,7 +106,7 @@ struct NeteaseUnblockSource: UnblockSource {
     let id = AudioSourceID.netease
 
     func qualityOptions(_ query: UnblockQuery) async throws -> [AudioQualityOption] {
-        await probeTiers(self, query, [.standard, .higher, .exhigh, .lossless, .hires])
+        await probeTiers(self, query, [.standard, .higher, .exhigh, .lossless, .hires, .jymaster])
     }
 
     func isAvailable() async -> Bool { true }
@@ -116,7 +116,7 @@ struct NeteaseUnblockSource: UnblockSource {
         guard let songID = try await NeteaseSongLookup.shared.songID(for: query) else { return nil }
         let client = await UnblockSessionPool.shared.neteaseClient()
         let data = try await client.eapi("/song/enhance/player/url/v1", [
-            "ids": "[\(songID)]", "level": basicQuality(quality).rawValue, "encodeType": "flac",
+            "ids": "[\(songID)]", "level": quality.rawValue, "encodeType": "flac",
         ])
         let streams = try client.decoded(NeteaseAPI.SongURLResponse.self, from: data).data
         guard let stream = streams.first(where: { $0.id == songID }),
@@ -128,7 +128,7 @@ struct NeteaseUnblockSource: UnblockSource {
         guard let url = URL(string: secureAddress) else { return nil }
         var served = stream.resolvedAudioQuality
         // NetEase sometimes labels CD-class FLAC as Hi-Res; the header decides.
-        if let reported = served, [.lossless, .hires].contains(reported) {
+        if let reported = served, [.lossless, .hires, .jymaster].contains(reported) {
             served = await client.playbackMediaTier(
                 url: secureAddress, bitrate: AudioQualityCheck.bitrateBPS(Double(stream.br))) ?? reported
         }

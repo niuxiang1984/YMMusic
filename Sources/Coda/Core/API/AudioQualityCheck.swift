@@ -27,7 +27,8 @@ enum AudioQualityCheck {
 
     static func losslessTier(sampleRate: Double, bitDepth: Int) -> AudioQuality {
         // Match the existing Yimi Music FLAC distinction above CD-class resolution.
-        sampleRate > 48_000 || bitDepth > 16 ? .hires : .lossless
+        if sampleRate >= 176_400 { return .jymaster }
+        return sampleRate > 48_000 || bitDepth > 16 ? .hires : .lossless
     }
 
     static func flacTier(header: Data) -> AudioQuality? {
