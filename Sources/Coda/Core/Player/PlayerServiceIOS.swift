@@ -291,8 +291,11 @@ final class PlayerService: ObservableObject {
                                      installationID: UUID, startAt: TimeInterval,
                                      durationMS: Int?, sourceID: AudioSourceID?) {
         let item = AVPlayerItem(url: url)
-        item.preferredForwardBufferDuration = 30
+        item.preferredForwardBufferDuration = 10
         let player = AVPlayer(playerItem: item)
+        // Start as soon as the stream can play instead of waiting to
+        // accumulate a stall-proof buffer first.
+        player.automaticallyWaitsToMinimizeStalling = false
         player.volume = volume
         systemPlayer = player
         systemItemID = UUID()
@@ -1348,6 +1351,13 @@ final class PlayerService: ObservableObject {
             return
         }
         guard generation == resolveGeneration else { return }
+        // The user's own sources outrank the built-in platform source, and
+        // they answer without the official tier probing below, so try them
+        // before spending seconds resolving the official highest tier.
+        if networkState.connected, !usesOfflineQueue, CustomSourceStore.shared.hasEnabledSources {
+            if await resolveAndLoadUnblocked(track, generation: generation, resumeAt: resumeAt, onlyCustom: true) { return }
+            guard generation == resolveGeneration else { return }
+        }
         // Resolve the real highest tier before choosing a local cache key. A
         // lower-tier prefetch must never silently override "always highest".
         var highestSource: SongURLData?
@@ -1365,12 +1375,6 @@ final class PlayerService: ObservableObject {
             return
         }
         guard generation == resolveGeneration else { return }
-
-        // The user's own sources outrank the built-in platform source.
-        if networkState.connected, !usesOfflineQueue, CustomSourceStore.shared.hasEnabledSources {
-            if await resolveAndLoadUnblocked(track, generation: generation, resumeAt: resumeAt, onlyCustom: true) { return }
-            guard generation == resolveGeneration else { return }
-        }
 
         if cacheEnabled {
             do {

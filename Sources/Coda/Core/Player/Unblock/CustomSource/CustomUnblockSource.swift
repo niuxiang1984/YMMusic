@@ -280,7 +280,11 @@ struct CustomUnblockSource: UnblockSource {
                 // The header already proves the real duration; loading the
                 // asset again only delays the first sound.
                 if flacSeconds < seconds * 0.9 { return nil }
-            } else if let assetSeconds = await assetDurationSeconds(url), assetSeconds < seconds * 0.9 {
+            } else if probe.byteCount == nil,
+                      let assetSeconds = await assetDurationSeconds(url), assetSeconds < seconds * 0.9 {
+                // With a known file size, a short preview already reads as
+                // an implausibly low bitrate below; loading the asset for
+                // its duration only delays the first sound.
                 return nil
             }
         }
