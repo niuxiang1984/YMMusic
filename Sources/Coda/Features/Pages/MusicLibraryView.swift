@@ -22,8 +22,8 @@ private struct MusicLibraryContent: View {
     @Environment(\.openDestination) private var openDestination
     @State private var showCreate = false
     @State private var showImport = false
-    @State private var showImportSongs = false
-    @State private var showImportFolder = false
+    @State private var showLocalImporter = false
+    @State private var importFolderMode = false
     @State private var newPlaylistName = ""
     private let player = PlayerService.shared
     private var phoneLayout = PhonePageLayout()
@@ -58,10 +58,10 @@ private struct MusicLibraryContent: View {
                     Button { showImport = true } label: {
                         Label("导入外部歌单", systemImage: "square.and.arrow.down")
                     }
-                    Button { showImportSongs = true } label: {
+                    Button { importFolderMode = false; showLocalImporter = true } label: {
                         Label("导入歌曲", systemImage: "music.note")
                     }
-                    Button { showImportFolder = true } label: {
+                    Button { importFolderMode = true; showLocalImporter = true } label: {
                         Label("导入文件夹", systemImage: "folder")
                     }
                 } label: {
@@ -81,20 +81,23 @@ private struct MusicLibraryContent: View {
         .sheet(isPresented: $showImport) {
             ImportPlaylistSheet()
         }
-        .fileImporter(isPresented: $showImportSongs, allowedContentTypes: [.audio],
-                      allowsMultipleSelection: true) { result in
-            guard case .success(let urls) = result else { return }
-            Task {
-                let tracks = await LocalImportedMusicStore.shared.importFiles(urls)
-                addImported(tracks, name: String(localized: "本地导入"))
-            }
-        }
-        .fileImporter(isPresented: $showImportFolder, allowedContentTypes: [.folder],
-                      allowsMultipleSelection: false) { result in
-            guard case .success(let urls) = result, let folder = urls.first else { return }
-            Task {
-                let tracks = await LocalImportedMusicStore.shared.importFolder(folder)
-                addImported(tracks, name: folder.lastPathComponent)
+        // One importer for both modes: two fileImporter modifiers on the
+        // same view keep each other from presenting.
+        .fileImporter(isPresented: $showLocalImporter,
+                      allowedContentTypes: importFolderMode ? [.folder] : [.audio],
+                      allowsMultipleSelection: !importFolderMode) { result in
+            guard case .success(let urls) = result, !urls.isEmpty else { return }
+            if importFolderMode {
+                guard let folder = urls.first else { return }
+                Task {
+                    let tracks = await LocalImportedMusicStore.shared.importFolder(folder)
+                    addImported(tracks, name: folder.lastPathComponent)
+                }
+            } else {
+                Task {
+                    let tracks = await LocalImportedMusicStore.shared.importFiles(urls)
+                    addImported(tracks, name: String(localized: "本地导入"))
+                }
             }
         }
     }
