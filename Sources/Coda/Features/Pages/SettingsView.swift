@@ -76,6 +76,11 @@ struct SettingsView: View {
                 }
                 .pageFormRows()
 
+                #if os(iOS)
+                WebDAVBackupSection()
+                    .pageFormRows()
+                #endif
+
                 #if os(macOS)
                 Section("通用") {
                     NavigationLink(value: Destination.shortcuts) {

@@ -204,6 +204,19 @@ final class CustomSourceStore: ObservableObject {
 
     // MARK: - Editing
 
+    /// Replaces every source at once (backup restore), reloading runtimes.
+    func replaceSources(_ newSources: [CustomSource]) {
+        for source in sources { unload(source.id) }
+        sources = newSources
+        statuses = [:]
+        updateNotices = [:]
+        save()
+        Task {
+            await UnblockFailureMemory.shared.removeAll()
+            await loadEnabled()
+        }
+    }
+
     func setEnabled(_ id: String, _ enabled: Bool) {
         guard let index = sources.firstIndex(where: { $0.id == id }) else { return }
         sources[index].isEnabled = enabled

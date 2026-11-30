@@ -59,6 +59,12 @@ final class LocalPlaylistsStore: ObservableObject {
         save()
     }
 
+    /// Replaces every playlist at once (backup restore).
+    func replace(playlists newPlaylists: [LocalPlaylist]) {
+        playlists = newPlaylists
+        save()
+    }
+
     func remove(_ playlistID: UUID) {
         playlists.removeAll { $0.id == playlistID }
         save()

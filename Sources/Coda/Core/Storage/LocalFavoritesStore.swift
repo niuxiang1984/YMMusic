@@ -30,6 +30,12 @@ final class LocalFavoritesStore: ObservableObject {
         save()
     }
 
+    /// Replaces every favorite at once (backup restore).
+    func replace(tracks newTracks: [Track]) {
+        tracks = newTracks
+        save()
+    }
+
     func remove(_ trackID: Int) {
         tracks.removeAll { $0.id == trackID }
         save()

@@ -2346,7 +2346,23 @@ final class PlayerService: ObservableObject {
         PlaybackStateStorage.save(state, to: Self.stateFileURL)
     }
 
-    private func restoreState() {
+    /// Re-reads the persisted playback state from disk (backup restore),
+    /// without autoplaying even when launch autoplay is enabled.
+    func reloadPlaybackStateFromDisk() {
+        pause()
+        clearEngine()
+        releaseCurrentPlaybackResources()
+        queue = []; shuffledQueue = []; playNextList = []
+        currentTrack = nil; currentIndex = -1
+        recentContexts = []; source = .none; fmUpcoming = []
+        progress = 0; duration = 0
+        audioQualityBadgeState = nil
+        lyrics = nil
+        NowPlayingManager.shared.clear()
+        restoreState(autoPlay: false)
+    }
+
+    private func restoreState(autoPlay: Bool = true) {
         guard let data = try? Data(contentsOf: Self.stateFileURL),
               let state = try? JSONDecoder().decode(PlaybackState.self, from: data)
         else { return }
@@ -2359,7 +2375,7 @@ final class PlayerService: ObservableObject {
                 try session.validate()
                 session.queue.forEach { PlatformMusicAPI.shared.restore($0) }
                 applyPlaybackSession(session)
-                if SettingsManager.shared.autoPlayLastTrackOnLaunch {
+                if autoPlay, SettingsManager.shared.autoPlayLastTrackOnLaunch {
                     startPlaying(session.currentTrack, resumeAt: session.progress)
                 }
                 audioQualityBadgeState = state.audioQualityBadge
