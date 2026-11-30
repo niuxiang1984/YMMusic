@@ -27,6 +27,7 @@ final class AccountStore: ObservableObject {
         case .qq: return QQMusicAuth.shared.isLoggedIn
         case .qishui: return QishuiMusicAPI.shared.isLoggedIn
         case .bodian: return BodianMusicAPI.shared.isLoggedIn
+        case .kuwo, .migu: return false
         case .kugou: return KugouMusicAuth.shared.isLoggedIn
         }
     }
@@ -41,6 +42,7 @@ final class AccountStore: ObservableObject {
         case .qq: return QQMusicAuth.shared.uin
         case .qishui: return QishuiMusicAPI.shared.userID
         case .bodian: return BodianMusicAPI.shared.userID
+        case .kuwo, .migu: return ""
         case .kugou: return KugouMusicAuth.shared.userId
         }
     }
@@ -410,6 +412,7 @@ final class AccountStore: ObservableObject {
         switch provider {
         case .qishui: (userID, nickname, avatar) = (QishuiMusicAPI.shared.userID, QishuiMusicAPI.shared.nickname, QishuiMusicAPI.shared.credentials["avatar"])
         case .bodian: (userID, nickname, avatar) = (BodianMusicAPI.shared.userID, BodianMusicAPI.shared.nickname, BodianMusicAPI.shared.avatarURL)
+        case .kuwo, .migu: (userID, nickname, avatar) = ("", "", nil)
         case .qq: (userID, nickname, avatar) = (QQMusicAuth.shared.uin, QQMusicAuth.shared.nickname, QQMusicAuth.shared.exportedCredentials["logo"])
         case .kugou, .netease: (userID, nickname, avatar) = (KugouMusicAuth.shared.userId, KugouMusicAuth.shared.nickname, KugouMusicAuth.shared.avatarURL?.absoluteString)
         }

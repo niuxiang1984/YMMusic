@@ -26,7 +26,7 @@ struct MusicAccountsSection: View {
                 .accessibilityIdentifier("musicAccountCards")
             #endif
             Menu {
-                ForEach(MusicProvider.allCases) { provider in
+                ForEach(MusicProvider.allCases.filter { $0.supports(.login) }) { provider in
                     Button(provider.name) {
                         // Scanning adds the account to the list; the active platform stays as is.
                         presentation.addingProvider = provider

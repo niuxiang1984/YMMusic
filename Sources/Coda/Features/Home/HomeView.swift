@@ -297,6 +297,8 @@ struct HomePlatformSelector: View {
         case .kugou: return "酷狗"
         case .qishui: return "汽水"
         case .bodian: return "波点"
+        case .kuwo: return "酷我"
+        case .migu: return "咪咕"
         }
     }
 
@@ -307,6 +309,8 @@ struct HomePlatformSelector: View {
         case .kugou: return "PlatformKugou"
         case .qishui: return "PlatformQishui"
         case .bodian: return "PlatformBodian"
+        case .kuwo: return "PlatformKuwo"
+        case .migu: return "PlatformMigu"
         }
     }
 }

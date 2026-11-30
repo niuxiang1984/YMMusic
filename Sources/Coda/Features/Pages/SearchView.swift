@@ -485,6 +485,8 @@ struct SearchView: View {
         case .kugou: return "PlatformKugou"
         case .qishui: return "PlatformQishui"
         case .bodian: return "PlatformBodian"
+        case .kuwo: return "PlatformKuwo"
+        case .migu: return "PlatformMigu"
         }
     }
     #endif

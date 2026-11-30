@@ -16,7 +16,7 @@ enum AudioSourceID: String, CaseIterable, Hashable, Sendable {
         case .qq: self = .qq
         case .kugou: self = .kugou
         case .qishui: self = .qishui
-        case .bodian: return nil
+        case .bodian, .kuwo, .migu: return nil
         }
     }
 
@@ -79,6 +79,7 @@ struct UnblockQuery: Sendable, Hashable {
     var kugouHash: String? = nil
     var kugouAlbumAudioID: String? = nil
     var kugouQualityHashes: [String: String]? = nil
+    var miguCopyrightID: String? = nil
 
     init(track: Track) {
         let platform = track.platformSong.map { MusicProvider(rawValue: $0.source.rawValue) ?? .netease } ?? .netease
@@ -95,6 +96,7 @@ struct UnblockQuery: Sendable, Hashable {
             kugouHash = song.kugouHash
             kugouAlbumAudioID = song.kugouAlbumAudioId
             kugouQualityHashes = song.kugouQualityHashes
+            miguCopyrightID = song.miguCopyrightID
         }
     }
 

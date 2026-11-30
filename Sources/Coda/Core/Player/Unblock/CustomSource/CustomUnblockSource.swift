@@ -9,7 +9,7 @@ struct CustomUnblockSource: UnblockSource {
     let id = AudioSourceID.custom
 
     /// Platforms Yimi Music can supply a song ID for, in fallback order.
-    static let searchablePlatforms = ["wy", "tx", "kg"]
+    static let searchablePlatforms = ["wy", "tx", "kg", "kw", "mg"]
     /// LX quality tokens from lowest to highest. Some scripts declare
     /// hires/master above flac24bit; ranking them keeps "always highest"
     /// from stopping at flac when the script offers more.
@@ -102,6 +102,8 @@ struct CustomUnblockSource: UnblockSource {
         case .netease: "wy"
         case .qq: "tx"
         case .kugou: "kg"
+        case .kuwo: "kw"
+        case .migu: "mg"
         case .qishui, .bodian: nil
         }
         let order = (own.map { [$0] } ?? []) + searchablePlatforms.filter { $0 != own }
@@ -177,6 +179,32 @@ struct CustomUnblockSource: UnblockSource {
             info["hash"] = hash.uppercased()
             info["songmid"] = albumAudioID ?? hash.uppercased()
             info["albumAudioId"] = albumAudioID ?? ""
+        case "kw":
+            var rid = query.origin == .kuwo ? query.platformSongID : nil
+            if rid == nil {
+                let songs = try await KuwoMusicAPI.searchSongs(keyword: query.keyword, limit: 10)
+                rid = AudioSourceTrackMatcher.best(query, in: songs.map {
+                    UnblockCandidate(title: $0.name, artist: $0.artists, album: $0.album,
+                                     durationMS: Int($0.duration * 1000), payload: $0)
+                })?.id
+            }
+            guard let rid else { return nil }
+            info["songmid"] = String(rid)
+        case "mg":
+            var contentID = query.origin == .migu ? query.platformSongID : nil
+            var copyrightID = query.origin == .migu ? query.miguCopyrightID : nil
+            if contentID == nil {
+                let songs = try await MiguMusicAPI.searchSongs(keyword: query.keyword, limit: 10)
+                let matched = AudioSourceTrackMatcher.best(query, in: songs.map {
+                    UnblockCandidate(title: $0.name, artist: $0.artists, album: $0.album,
+                                     durationMS: Int($0.duration * 1000), payload: $0)
+                })
+                contentID = matched?.id
+                copyrightID = matched?.miguCopyrightID
+            }
+            guard let contentID else { return nil }
+            info["songmid"] = String(contentID)
+            info["copyrightId"] = copyrightID ?? ""
         default:
             return nil
         }

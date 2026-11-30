@@ -38,6 +38,8 @@ enum ProviderSongSource: String, Codable, Sendable {
     case kugou
     case qishui
     case bodian
+    case kuwo
+    case migu
 
     /// 兼容旧版本地收藏：未知或已下线来源统一回退为网易云
     init(from decoder: Decoder) throws {
@@ -79,6 +81,7 @@ struct ProviderSong: Identifiable, Hashable, Codable, Sendable {
     let kugouQualityHashes: [String: String]?
     let qishui: QishuiTrackReference?
     var bodian: BodianTrackReference? = nil
+    var miguCopyrightID: String? = nil
     let kugouCloud: KugouCloudReference?
     /// 付费/VIP 标记（网易云：0 免费、1 VIP、4 付费单曲；QQ：0 免费、非 0 付费）
     let fee: Int
@@ -89,12 +92,14 @@ struct ProviderSong: Identifiable, Hashable, Codable, Sendable {
         case .qq: return "qq-\(qqMid ?? String(id))"
         case .qishui: return "qishui-\(qishui?.trackID ?? String(id))"
         case .bodian: return "bodian-\(bodian?.musicID ?? String(id))"
+        case .kuwo: return "kuwo-\(id)"
+        case .migu: return "migu-\(id)"
         case .kugou: return "kugou-\(id)"
         case .netease: return "netease-\(id)"
         }
     }
 
-    init(id: Int, name: String, artists: String, album: String, coverURL: URL?, duration: TimeInterval, source: ProviderSongSource = .netease, qqMid: String? = nil, qqMediaMid: String? = nil, qqAlbumMID: String? = nil, qqArtistReferences: [ProviderArtist]? = nil, kugouHash: String? = nil, kugouAlbumAudioId: String? = nil, kugouMixSongID: String? = nil, kugouAlbumId: String? = nil, kugouQualityHashes: [String: String]? = nil, kugouCloud: KugouCloudReference? = nil, qishui: QishuiTrackReference? = nil, bodian: BodianTrackReference? = nil, fee: Int = 0) {
+    init(id: Int, name: String, artists: String, album: String, coverURL: URL?, duration: TimeInterval, source: ProviderSongSource = .netease, qqMid: String? = nil, qqMediaMid: String? = nil, qqAlbumMID: String? = nil, qqArtistReferences: [ProviderArtist]? = nil, kugouHash: String? = nil, kugouAlbumAudioId: String? = nil, kugouMixSongID: String? = nil, kugouAlbumId: String? = nil, kugouQualityHashes: [String: String]? = nil, kugouCloud: KugouCloudReference? = nil, qishui: QishuiTrackReference? = nil, bodian: BodianTrackReference? = nil, fee: Int = 0, miguCopyrightID: String? = nil) {
         self.id = id
         self.name = name
         self.artists = artists
@@ -115,6 +120,7 @@ struct ProviderSong: Identifiable, Hashable, Codable, Sendable {
         self.bodian = bodian
         self.kugouCloud = kugouCloud
         self.fee = fee
+        self.miguCopyrightID = miguCopyrightID
     }
 
     init?(json: [String: Any]) {
@@ -150,9 +156,10 @@ struct ProviderSong: Identifiable, Hashable, Codable, Sendable {
         kugouAlbumId = nil
         kugouQualityHashes = nil
         fee = json["fee"] as? Int ?? 0
+        miguCopyrightID = nil
     }
 
-    private enum CodingKeys: String, CodingKey { case id, name, artists, album, coverURL, duration, source, qqMid, qqMediaMid, qqAlbumMID, qqArtistReferences, kugouHash, kugouAlbumAudioId, kugouMixSongID, kugouAlbumId, kugouQualityHashes, kugouCloud, qishui, bodian, fee }
+    private enum CodingKeys: String, CodingKey { case id, name, artists, album, coverURL, duration, source, qqMid, qqMediaMid, qqAlbumMID, qqArtistReferences, kugouHash, kugouAlbumAudioId, kugouMixSongID, kugouAlbumId, kugouQualityHashes, kugouCloud, qishui, bodian, fee, miguCopyrightID }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -176,6 +183,7 @@ struct ProviderSong: Identifiable, Hashable, Codable, Sendable {
         bodian = try c.decodeIfPresent(BodianTrackReference.self, forKey: .bodian)
         kugouCloud = try c.decodeIfPresent(KugouCloudReference.self, forKey: .kugouCloud)
         fee = try c.decodeIfPresent(Int.self, forKey: .fee) ?? 0
+        miguCopyrightID = try c.decodeIfPresent(String.self, forKey: .miguCopyrightID)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -200,6 +208,7 @@ struct ProviderSong: Identifiable, Hashable, Codable, Sendable {
         try c.encodeIfPresent(bodian, forKey: .bodian)
         try c.encodeIfPresent(kugouCloud, forKey: .kugouCloud)
         try c.encode(fee, forKey: .fee)
+        try c.encodeIfPresent(miguCopyrightID, forKey: .miguCopyrightID)
     }
 }
 

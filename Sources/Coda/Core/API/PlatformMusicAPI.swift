@@ -108,6 +108,30 @@ final class PlatformMusicAPI {
         var album = AlbumRef(id: 0, name: song.album, picUrl: song.coverURL?.absoluteString ?? "")
         if provider == .kugou {
             (artists, album) = Self.kugouReferences(song)
+        } else if provider == .kuwo {
+            items = await withTaskGroup(of: ProviderPlaylist.self) { group in
+                for board in KuwoMusicAPI.boards {
+                    group.addTask {
+                        ProviderPlaylist(id: board.id, name: board.name,
+                                         coverURL: await KuwoMusicAPI.chartCover(boardID: board.id), source: .kuwo)
+                    }
+                }
+                var result: [ProviderPlaylist] = []
+                for await item in group { result.append(item) }
+                return KuwoMusicAPI.boards.compactMap { board in result.first { $0.id == board.id } }
+            }
+        } else if provider == .migu {
+            items = await withTaskGroup(of: ProviderPlaylist.self) { group in
+                for board in MiguMusicAPI.boards {
+                    group.addTask {
+                        ProviderPlaylist(id: board.id, name: board.name,
+                                         coverURL: await MiguMusicAPI.chartCover(boardID: board.id), source: .migu)
+                    }
+                }
+                var result: [ProviderPlaylist] = []
+                for await item in group { result.append(item) }
+                return MiguMusicAPI.boards.compactMap { board in result.first { $0.id == board.id } }
+            }
         } else if provider == .qq {
             if let credits = song.qqArtistReferences, !credits.isEmpty {
                 artists = credits.map { artist in
@@ -408,6 +432,10 @@ final class PlatformMusicAPI {
             }
             item.isSubscribed = AccountStore.shared.subscribedPlaylists.contains { $0.id == id }
             }
+        } else if provider == .kuwo {
+            songs = try await KuwoMusicAPI.chartSongs(boardID: item.id)
+        } else if provider == .migu {
+            songs = try await MiguMusicAPI.chartSongs(boardID: item.id)
         } else if catalog.charts.contains(id) {
             songs = try await (provider == .qq ? QQMusicAPI.shared.topListSongs(topid: item.id, limit: 100) : KugouMusicAPI.shared.rankSongs(rankID: item.id))
         } else {
@@ -425,6 +453,7 @@ final class PlatformMusicAPI {
         switch provider {
         case .qishui: owned = QishuiMusicAPI.shared.isLoggedIn && (liked || item.ownerID == QishuiMusicAPI.shared.userID)
         case .bodian: owned = BodianMusicAPI.shared.isLoggedIn && (liked || item.ownerID == BodianMusicAPI.shared.userID)
+        case .kuwo, .migu: owned = false
         default: owned = item.id == QQMusicAPI.qqLikedPlaylistID
         }
         var detail = PlaylistDetail(summary: try playlist(item, owned: owned, liked: liked, chart: isQishuiChart(id)))
@@ -716,6 +745,18 @@ final class PlatformMusicAPI {
                 artistCount: type == .artists ? page.total : nil, playlistCount: type == .playlists ? page.total : nil)
         }
         if provider == .bodian { return try await bodianSearch(keyword, type: type, limit: limit, offset: offset, ticket: ticket) }
+        if provider == .kuwo || provider == .migu {
+            guard type == .songs else {
+                return .init(songs: nil, albums: nil, artists: nil, playlists: nil,
+                             songCount: nil, albumCount: nil, artistCount: nil, playlistCount: nil)
+            }
+            let songs = provider == .kuwo
+                ? try await KuwoMusicAPI.searchSongs(keyword: keyword, limit: limit)
+                : try await MiguMusicAPI.searchSongs(keyword: keyword, limit: limit)
+            try MusicProviderContext.shared.check(ticket)
+            return .init(songs: try tracks(songs), albums: nil, artists: nil, playlists: nil,
+                         songCount: songs.count, albumCount: nil, artistCount: nil, playlistCount: nil)
+        }
         if provider == .qq {
             let response: QQMusicAPI.CatalogSearchPage?
             do {
@@ -919,6 +960,17 @@ final class PlatformMusicAPI {
             object["url"] = resolved?.url
             object["level"] = resolved?.quality?.rawValue
             return try Self.decode(SongURLData.self, object)
+        case .kuwo:
+            var object: [String: Any] = ["id": id, "time": Int(item.duration * 1000), "code": 200]
+            object["url"] = KuwoMusicAPI.playbackURL(rid: item.id)
+            object["level"] = "exhigh"
+            return try Self.decode(SongURLData.self, object)
+        case .migu:
+            let url = try await MiguMusicAPI.playbackURL(song: item)
+            var object: [String: Any] = ["id": id, "time": Int(item.duration * 1000), "code": url == nil ? 404 : 200]
+            object["url"] = url
+            object["level"] = url == nil ? nil : "exhigh"
+            return try Self.decode(SongURLData.self, object)
         default:
             let url: String?
             var actualLevel: String?
@@ -1031,6 +1083,14 @@ final class PlatformMusicAPI {
             let response = try await BodianMusicAPI.shared.lyric(musicID: musicID)
             try MusicProviderContext.shared.check(ticket)
             return response
+        }
+        if provider == .kuwo {
+            let raw = (try? await KuwoMusicAPI.lyric(rid: item.id)) ?? ""
+            try MusicProviderContext.shared.check(ticket)
+            return try Self.decode(LyricResponse.self, ["lrc": ["lyric": raw], "nolyric": raw.isEmpty])
+        }
+        if provider == .migu {
+            return try Self.decode(LyricResponse.self, ["lrc": ["lyric": ""], "nolyric": true])
         }
         if provider == .qq {
             guard let mid = item.qqMid else { throw MusicProviderError.missingTrack }
@@ -1461,7 +1521,7 @@ extension PlatformMusicAPI {
         case .qishui: return try await renameQishuiPlaylist(id: id, name: name)
         case .kugou: return try await renameKugouPlaylist(id: id, name: name)
         case .bodian: return try await renameBodianPlaylist(id: id, name: name)
-        case .netease: throw MusicProviderError.unsupported
+        case .netease, .kuwo, .migu: throw MusicProviderError.unsupported
         }
     }
 
