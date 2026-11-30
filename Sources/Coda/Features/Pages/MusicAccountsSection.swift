@@ -66,12 +66,14 @@ struct MusicAccountsSection: View {
             .disabled(manager.isSwitching)
             #if os(iOS)
             Toggle(isOn: $settings.autoPlayLastTrackOnLaunch) {
-                Label {
+                HStack(spacing: 8) {
+                    Image(systemName: "play.circle")
+                        .symbolRenderingMode(.monochrome)
+                        .foregroundStyle(Theme.accent)
                     Text("启动时自动播放上次歌曲")
-                } icon: {
-                    Image(systemName: "play.circle").foregroundStyle(Theme.accent)
                 }
             }
+            .tint(Theme.accent)
             #endif
             if manager.isSwitching { ProgressView("正在切换账号…") }
         }
