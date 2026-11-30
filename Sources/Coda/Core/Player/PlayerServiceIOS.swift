@@ -1190,6 +1190,15 @@ final class PlayerService: ObservableObject {
                                 skipsLocalCopies: Bool = false,
                                 resumeAt: TimeInterval = 0) async {
         let settings = SettingsManager.shared
+        // A downloaded copy that meets the chosen quality plays at once;
+        // resolving the network tier first only adds seconds of buffering
+        // before the local file is even considered.
+        if !skipsLocalCopies, let lease = await acquireOfflineLease(for: track, generation: generation, reusing: localLease,
+                                                                    preferredQuality: settings.preferredPlaybackQuality.rawValue) {
+            await playOfflineFile(lease, for: track, generation: generation, resumeAt: resumeAt)
+            return
+        }
+        guard generation == resolveGeneration else { return }
         // Resolve the real highest tier before choosing a local cache key. A
         // lower-tier prefetch must never silently override "always highest".
         var highestSource: SongURLData?
