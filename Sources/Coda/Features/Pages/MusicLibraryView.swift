@@ -22,8 +22,6 @@ private struct MusicLibraryContent: View {
     @Environment(\.openDestination) private var openDestination
     @State private var showCreate = false
     @State private var showImport = false
-    @State private var showLocalImporter = false
-    @State private var importFolderMode = false
     @State private var newPlaylistName = ""
     private let player = PlayerService.shared
     private var phoneLayout = PhonePageLayout()
@@ -81,17 +79,24 @@ private struct MusicLibraryContent: View {
         .sheet(isPresented: $showImport) {
             ImportPlaylistSheet()
         }
-        // The system document picker is wrapped directly: the SwiftUI
-        // fileImporter on this page accepts selections but its Open button
-        // never completes.
-        .sheet(isPresented: $showLocalImporter) {
-            LocalDocumentPicker(folderMode: importFolderMode) { urls in
+    }
+
+    /// Presenting the importer in the same runloop as the menu dismissal
+    /// gets swallowed; wait for the menu to finish closing first.
+    private func presentLocalImporter(folder: Bool) {
+        Task {
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            LocalImportPickerPresenter.shared.present(folderMode: folder) { urls in
                 guard !urls.isEmpty else { return }
-                if importFolderMode {
-                    guard let folder = urls.first else { return }
+                if folder {
+                    guard let picked = urls.first else { return }
+                    // Start the security scope while the picker grant is
+                    // fresh; importFolder balances its own nested access.
+                    let scoped = picked.startAccessingSecurityScopedResource()
                     Task {
-                        let tracks = await LocalImportedMusicStore.shared.importFolder(folder)
-                        addImported(tracks, name: folder.lastPathComponent)
+                        let tracks = await LocalImportedMusicStore.shared.importFolder(picked)
+                        if scoped { picked.stopAccessingSecurityScopedResource() }
+                        addImported(tracks, name: picked.lastPathComponent)
                     }
                 } else {
                     Task {
@@ -100,17 +105,6 @@ private struct MusicLibraryContent: View {
                     }
                 }
             }
-            .ignoresSafeArea()
-        }
-    }
-
-    /// Presenting the importer in the same runloop as the menu dismissal
-    /// gets swallowed; wait for the menu to finish closing first.
-    private func presentLocalImporter(folder: Bool) {
-        importFolderMode = folder
-        Task {
-            try? await Task.sleep(nanoseconds: 350_000_000)
-            showLocalImporter = true
         }
     }
 
@@ -467,25 +461,28 @@ private struct ImportPlaylistSheet: View {
     }
 }
 
-/// UIDocumentPicker wrapper for local song/folder import. Files are copied
-/// into the app container by the picker (asCopy), folders are opened in
-/// place under their security scope.
-private struct LocalDocumentPicker: UIViewControllerRepresentable {
-    let folderMode: Bool
-    let onPick: ([URL]) -> Void
+/// Presents the system document picker directly through UIKit. Embedding
+/// it in a SwiftUI sheet left the sheet state presented after the picker
+/// dismissed itself, so folder picks appeared to do nothing. Files are
+/// copied into the app container by the picker (asCopy); folders are
+/// opened in place under their security scope.
+private final class LocalImportPickerPresenter: NSObject, UIDocumentPickerDelegate {
+    static let shared = LocalImportPickerPresenter()
+    private var onPick: (([URL]) -> Void)?
 
-    func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
-
-    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+    func present(folderMode: Bool, onPick: @escaping ([URL]) -> Void) {
+        self.onPick = onPick
         let types: [UTType] = folderMode ? [.folder] : Self.audioTypes
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: !folderMode)
-        picker.delegate = context.coordinator
+        picker.delegate = self
         picker.allowsMultipleSelection = !folderMode
         picker.shouldShowFileExtensions = true
-        return picker
+        guard let root = UIApplication.shared.connectedScenes
+            .compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else { return }
+        var top = root
+        while let presented = top.presentedViewController { top = presented }
+        top.present(picker, animated: true)
     }
-
-    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
 
     /// FLAC and friends do not always resolve to the system audio type, so
     /// name every importable extension explicitly or those files stay
@@ -495,17 +492,16 @@ private struct LocalDocumentPicker: UIViewControllerRepresentable {
             .compactMap { UTType(filenameExtension: $0) }
     }
 
-    final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        let onPick: ([URL]) -> Void
-        init(onPick: @escaping ([URL]) -> Void) { self.onPick = onPick }
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        let callback = onPick
+        onPick = nil
+        callback?(urls)
+        controller.dismiss(animated: true)
+    }
 
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            controller.dismiss(animated: true) { self.onPick(urls) }
-        }
-
-        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-            controller.dismiss(animated: true)
-        }
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        onPick = nil
+        controller.dismiss(animated: true)
     }
 }
 #endif

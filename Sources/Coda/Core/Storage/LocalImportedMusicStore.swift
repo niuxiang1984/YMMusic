@@ -62,10 +62,16 @@ final class LocalImportedMusicStore: ObservableObject {
         let scoped = folder.startAccessingSecurityScopedResource()
         defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
         var files: [URL] = []
-        if let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) {
+        if let enumerator = FileManager.default.enumerator(
+            at: folder,
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        ) {
             for case let file as URL in enumerator
             where Self.audioExtensions.contains(file.pathExtension.lowercased()) {
-                files.append(file)
+                if (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true {
+                    files.append(file)
+                }
             }
         }
         var tracks: [Track] = []
