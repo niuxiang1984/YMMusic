@@ -1560,10 +1560,17 @@ private struct PortraitLyricPreview: View {
                                                alignment: .center)
                             .frame(maxWidth: .infinity, minHeight: 22 * fontScale)
                     } else {
+                        // Same fade as the classic lyrics column: played
+                        // lines sit at 0.30, upcoming lines step down from
+                        // 0.525, with a matching blur by distance.
+                        let distance = index - active
+                        let fade = index == active ? 1.0
+                            : (distance < 0 ? 0.30 : max(0.30, 0.58 - Double(abs(distance)) * 0.055))
                         Text(index < lyrics.lines.count ? lyrics.lines[index].text : " ")
                             .font(.system(size: (index == active ? 17 : 15) * fontScale,
                                           weight: index == active ? .semibold : .regular))
-                            .foregroundStyle(.white.opacity(index == active ? 1 : 0.55))
+                            .foregroundStyle(.white.opacity(fade))
+                            .blur(radius: index == active ? 0 : min(3.5, CGFloat(abs(distance)) * 0.65))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .frame(maxWidth: .infinity, minHeight: 22 * fontScale)
