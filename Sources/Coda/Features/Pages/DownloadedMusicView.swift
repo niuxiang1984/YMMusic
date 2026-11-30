@@ -435,7 +435,7 @@ struct TrackDownloadActions: View {
         guard account.isLoggedIn else { openLogin(); return }
         #endif
         MeteredDownloadCenter.shared.request(bulk: false, count: 1, network: downloads.network) { metered in
-            Task { await downloads.enqueue(track: track, quality: settings.audioQuality.rawValue, allowsMetered: metered) }
+            Task { await downloads.enqueue(track: track, quality: settings.preferredPlaybackQuality.rawValue, allowsMetered: metered) }
         }
     }
 }
@@ -592,7 +592,7 @@ struct DownloadCollectionButton: View {
                 await downloads.resumeCollection(owner, allowsMetered: metered)
                 guard downloads.accountScope == scope else { return }
                 await downloads.enqueue(tracks: tracks, owner: owner, name: name,
-                                        quality: settings.audioQuality.rawValue, allowsMetered: metered)
+                                        quality: settings.preferredPlaybackQuality.rawValue, allowsMetered: metered)
             }
         }
     }
