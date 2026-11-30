@@ -1045,7 +1045,7 @@ public struct IOSMainWindow: View {
             Tab("音乐库", systemImage: "music.note.square.stack.fill", value: .musicLibrary) {
                 tabStack(.musicLibrary) { MusicLibraryView() }
             }
-            Tab("本地", systemImage: "folder", value: .downloads) {
+            Tab("本地", systemImage: "iphone", value: .downloads) {
                 tabStack(.downloads) { DownloadedMusicView() }
             }
             Tab("设置", systemImage: "gearshape", value: .library) {
