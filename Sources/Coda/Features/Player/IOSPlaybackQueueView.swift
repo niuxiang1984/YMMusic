@@ -11,9 +11,9 @@ struct IOSInlinePlaybackQueueView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.component) {
             HStack(alignment: .center, spacing: Theme.Spacing.small) {
                 VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-                    Text("待播清单")
+                    Text("播放队列")
                         .font(Theme.Typography.sectionTitle.weight(.bold))
-                    Text("\(player.upcomingTracks.count) 首歌曲")
+                    Text("\(totalCount) 首歌曲")
                         .font(Theme.Typography.secondary.weight(.medium))
                         .foregroundStyle(.white.opacity(0.55))
                 }
@@ -22,6 +22,25 @@ struct IOSInlinePlaybackQueueView: View {
             .padding(.horizontal, flushPanelEdges ? 0 : Theme.Spacing.small)
 
             List {
+                if !playedTracks.isEmpty {
+                    queueSectionLabel("已播放")
+                    ForEach(Array(playedTracks.enumerated()), id: \.offset) { _, track in
+                        historyRow(track)
+                            .listRowInsets(EdgeInsets(top: 7, leading: flushPanelEdges ? 0 : 8, bottom: 7, trailing: flushPanelEdges ? 0 : 8))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                    }
+                }
+                if let current = player.currentTrack {
+                    queueSectionLabel("正在播放")
+                    currentRow(current)
+                        .listRowInsets(EdgeInsets(top: 7, leading: flushPanelEdges ? 0 : 8, bottom: 7, trailing: flushPanelEdges ? 0 : 8))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
+                if !rows.isEmpty {
+                    queueSectionLabel("即将播放")
+                }
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                     inlineRow(item.track, upcomingIndex: index)
                         .listRowInsets(EdgeInsets(top: 7, leading: flushPanelEdges ? 0 : 8, bottom: 7, trailing: flushPanelEdges ? 0 : 8))
@@ -35,8 +54,8 @@ struct IOSInlinePlaybackQueueView: View {
                         reconcile(player.upcomingTracks)
                     }
                 }
-                if rows.isEmpty {
-                    Text(player.currentTrack == nil ? "播放队列是空的" : "没有待播歌曲")
+                if rows.isEmpty && playedTracks.isEmpty && player.currentTrack == nil {
+                    Text("播放队列是空的")
                         .font(Theme.Typography.body)
                         .foregroundStyle(.white.opacity(0.55))
                         .frame(maxWidth: .infinity, minHeight: 140)
@@ -67,6 +86,67 @@ struct IOSInlinePlaybackQueueView: View {
         .accessibilityIdentifier("inlinePlaybackQueue")
         .onAppear { reconcile(player.upcomingTracks) }
         .onChange(of: player.upcomingTracks) { reconcile($0) }
+    }
+
+    private var playedTracks: [Track] {
+        guard player.currentIndex > 0 else { return [] }
+        return Array(player.activeQueue.prefix(player.currentIndex))
+    }
+
+    private var totalCount: Int {
+        playedTracks.count + (player.currentTrack == nil ? 0 : 1) + player.upcomingTracks.count
+    }
+
+    private func queueSectionLabel(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.Typography.secondary.weight(.semibold))
+            .foregroundStyle(.white.opacity(0.55))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+    }
+
+    private func historyRow(_ track: Track) -> some View {
+        Button {
+            player.jumpTo(track)
+        } label: {
+            HStack(spacing: Theme.Spacing.control) {
+                CachedAsyncImage(url: track.album.picUrl?.resizedImageURL(144), animated: false)
+                    .frame(width: 48, height: 48)
+                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                    Text(track.name)
+                        .font(Theme.Typography.body.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.55))
+                    Text(track.artistNames)
+                        .font(Theme.Typography.secondary)
+                        .foregroundStyle(.white.opacity(0.4))
+                }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func currentRow(_ track: Track) -> some View {
+        HStack(spacing: Theme.Spacing.control) {
+            CachedAsyncImage(url: track.album.picUrl?.resizedImageURL(144), animated: false)
+                .frame(width: 48, height: 48)
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                Text(track.name)
+                    .font(Theme.Typography.body.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                Text(track.artistNames)
+                    .font(Theme.Typography.secondary)
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            PlayingIndicator(animating: player.isPlaying)
+        }
+        .contentShape(Rectangle())
     }
 
     /// Keep a distinct identity per occurrence, including duplicate songs,

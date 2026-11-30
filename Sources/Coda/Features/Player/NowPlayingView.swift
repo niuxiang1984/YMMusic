@@ -1727,6 +1727,7 @@ struct NowPlayingTrackMoreMenu: View {
     @AppStorage("playerBackgroundCustomVersion") private var playerBackgroundCustomVersion = 0
     @AppStorage("customCoverVersion") private var customCoverVersion = 0
     @AppStorage("playerKeepScreenAwake") private var keepScreenAwake = false
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var showsMorePopover = false
     @State private var morePanel: MorePanel = .root
     @State private var showsPhotoPicker = false
@@ -1784,7 +1785,7 @@ struct NowPlayingTrackMoreMenu: View {
         .contentShape(Rectangle())
         .accessibilityLabel("更多操作")
         .accessibilityIdentifier(accessibilityID)
-        .popover(isPresented: $showsMorePopover) {
+        .popover(isPresented: $showsMorePopover, arrowEdge: .bottom) {
             morePanelView
                 .compactAdaptationNone()
         }
@@ -1897,8 +1898,13 @@ struct NowPlayingTrackMoreMenu: View {
         // The popover frame follows the screen height so it always fits
         // on screen; the options themselves are not cut off, they scroll
         // inside starting from the first option. Every panel uses the
-        // same height so the frame never shifts between panels.
-        min(560, max(260, UIScreen.main.bounds.height - 64))
+        // same height so the frame never shifts between panels. In
+        // landscape the anchor sits low with the control bar shown, so
+        // the frame leaves more room above it.
+        if verticalSizeClass == .compact {
+            return max(240, UIScreen.main.bounds.height - 120)
+        }
+        return min(560, max(260, UIScreen.main.bounds.height - 64))
     }
 
     @ViewBuilder
