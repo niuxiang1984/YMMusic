@@ -111,6 +111,7 @@ final class SettingsManager: ObservableObject {
         static let mainWindowAmbientBackground = "settings.showMainWindowAmbientBackground"
         static let mainWindowAmbientBackgroundIntensity = "settings.mainWindowAmbientBackgroundIntensity"
         static let enableAudioCache = "settings.enableAudioCache"
+        static let autoPlayLastTrackOnLaunch = "settings.autoPlayLastTrackOnLaunch"
         static let audioCacheSizeMB = "settings.audioCacheSizeMB"
         static let audioCacheAutomatic = "settings.audioCacheAutomatic"
     }
@@ -132,6 +133,10 @@ final class SettingsManager: ObservableObject {
 
     /// Use locally stored audio files before resolving a remote source and
     /// retain completed remote playback for future requests.
+    @Published var autoPlayLastTrackOnLaunch: Bool {
+        didSet { UserDefaults.standard.set(autoPlayLastTrackOnLaunch, forKey: Keys.autoPlayLastTrackOnLaunch) }
+    }
+
     @Published var enableAudioCache: Bool {
         didSet { UserDefaults.standard.set(enableAudioCache, forKey: Keys.enableAudioCache) }
     }
@@ -283,6 +288,7 @@ final class SettingsManager: ObservableObject {
         audioQuality = defaults.string(forKey: Keys.quality).flatMap(AudioQuality.init) ?? .exhigh
         alwaysHighestAudioQuality = defaults.bool(forKey: Keys.highestQuality)
         enableAudioCache = defaults.object(forKey: Keys.enableAudioCache) as? Bool ?? true
+        autoPlayLastTrackOnLaunch = defaults.bool(forKey: Keys.autoPlayLastTrackOnLaunch)
         // A size somebody chose stays chosen; the untouched default becomes automatic.
         audioCacheAutomatic = defaults.object(forKey: Keys.audioCacheAutomatic) as? Bool
             ?? (defaults.object(forKey: Keys.audioCacheSizeMB) as? Int).map { $0 == AudioCache.defaultMaximumSizeMB } ?? true

@@ -2173,6 +2173,9 @@ final class PlayerService: ObservableObject {
                 try session.validate()
                 session.queue.forEach { PlatformMusicAPI.shared.restore($0) }
                 applyPlaybackSession(session)
+                if SettingsManager.shared.autoPlayLastTrackOnLaunch {
+                    startPlaying(session.currentTrack, resumeAt: session.progress)
+                }
                 audioQualityBadgeState = state.audioQualityBadge
                 NowPlayingManager.shared.updateMetadata(for: session.currentTrack, duration: duration)
             } catch { ToastCenter.shared.show(error.localizedDescription) }

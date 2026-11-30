@@ -16,6 +16,7 @@ final class MusicAccountsPresentation: ObservableObject {
 struct MusicAccountsSection: View {
     @ObservedObject private var manager = MusicAccountManager.shared
     @ObservedObject var presentation: MusicAccountsPresentation
+    @EnvironmentObject private var settings: SettingsManager
 
     var body: some View {
         Section("账号管理") {
@@ -63,6 +64,15 @@ struct MusicAccountsSection: View {
             }
             .modifier(AccountActionStyle())
             .disabled(manager.isSwitching)
+            #if os(iOS)
+            Toggle(isOn: $settings.autoPlayLastTrackOnLaunch) {
+                Label {
+                    Text("启动时自动播放上次歌曲")
+                } icon: {
+                    Image(systemName: "play.circle").foregroundStyle(Theme.accent)
+                }
+            }
+            #endif
             if manager.isSwitching { ProgressView("正在切换账号…") }
         }
         .task(id: "\(manager.currentID ?? "guest")|\(manager.accounts.map { "\($0.id):\($0.credentials.hashValue)" }.sorted().joined(separator: "|"))") {

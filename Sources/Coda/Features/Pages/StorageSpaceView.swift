@@ -46,7 +46,11 @@ struct StorageSpaceSections: View {
 
                 Button(action: onManageDownloads) {
                     HStack {
-                        Label("已下载", systemImage: "arrow.down.circle")
+                        Label {
+                            Text("已下载")
+                        } icon: {
+                            Image(systemName: "arrow.down.circle").foregroundStyle(Theme.accent)
+                        }
                         Spacer()
                         Text(size(.downloads)).foregroundStyle(.secondary).monospacedDigit()
                         DisclosureChevron()
