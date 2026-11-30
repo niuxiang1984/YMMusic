@@ -8,6 +8,7 @@ struct DownloadedMusicView: View {
     @ObservedObject private var downloads = DownloadManager.shared
     private let player = PlayerService.shared
     @Environment(\.openDestination) private var openDestination
+    @Environment(\.colorScheme) private var colorScheme
     private var trackLayout = MusicLibraryTrackLayout()
     @State private var filter = ""
     @State private var sort: MusicLibrarySort = .original
@@ -76,10 +77,8 @@ struct DownloadedMusicView: View {
             PlayerClearanceSpacer()
         }
         .loadingCrossfade(!downloads.isReady && downloads.errorMessage == nil)
-        // NavigationStack keeps its previous page behind this destination.
-        // Give the music page a surface so transparent scroll content cannot
-        // show the previous list through a saved-collection page.
-        .musicLibraryArtworkBackground(tracks.first?.album.picUrl)
+        // Same dark/light main background as the other tabs.
+        .background { HomeBackground(colorScheme: colorScheme) }
         .musicLibraryNavigationTitle(collection?.name ?? String(localized: "已下载"), enabled: trackLayout.usesPanel)
         #if os(iOS)
         .navigationBarTitleDisplayMode(trackLayout.usesPanel || collectionID != nil ? .inline : .large)
