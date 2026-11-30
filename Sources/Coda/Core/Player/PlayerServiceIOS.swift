@@ -1516,7 +1516,12 @@ final class PlayerService: ObservableObject {
         }
         engine.onEnded = { [weak self] in
             guard let self, generation == self.resolveGeneration, installationID == self.engineInstallationID else { return }
-            self.progress = self.engine.currentPlaybackTime ?? self.duration
+            // A stalled stream can report no time (or zero) when it ends;
+            // keep the last known progress so recovery resumes at the
+            // break point instead of restarting the song.
+            if let endedAt = self.engine.currentPlaybackTime, endedAt > 0 {
+                self.progress = endedAt
+            }
             self.handleItemEnded()
         }
         engine.onFailure = { [weak self] error in
