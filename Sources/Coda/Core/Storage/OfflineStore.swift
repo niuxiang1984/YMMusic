@@ -88,8 +88,7 @@ actor OfflineStore {
         let rank = AudioQuality.allCases.map(\.rawValue)
         guard let requested = rank.firstIndex(of: quality) else { return nil }
         for record in try db.records(scope: accountScope, trackID: trackID) where record.state == .complete {
-            guard ["netease", "kugou"].contains(record.descriptor.identity.source),
-                  (rank.firstIndex(of: record.descriptor.identity.quality) ?? -1) >= requested else { continue }
+            guard (rank.firstIndex(of: record.descriptor.identity.quality) ?? -1) >= requested else { continue }
             if var available = try availableRecord(record, database: db) {
                 if let owner { available.retainedBy.insert(owner); try db.save(available) }
                 return available.descriptor
@@ -184,7 +183,7 @@ actor OfflineStore {
 
     private func playbackRecords(accountScope: String, trackID: Int, preferredQuality: String) throws -> [OfflineAudioRecord] {
         try preparedDatabase().records(scope: accountScope, trackID: trackID)
-            .filter { $0.state == .complete && ["netease", "kugou"].contains($0.descriptor.identity.source) }
+            .filter { $0.state == .complete }
             .sorted {
                 let qualities = AudioQuality.allCases.map(\.rawValue)
                 let lhs = $0.descriptor.identity.quality, rhs = $1.descriptor.identity.quality
