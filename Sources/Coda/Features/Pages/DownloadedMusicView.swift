@@ -169,7 +169,7 @@ struct DownloadedMusicView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.control) {
             ZStack {
                 Text(collection?.name ?? String(localized: "我的音乐"))
-                    .font(Theme.Typography.title)
+                    .font(Font.title3.weight(.bold))
                     .lineLimit(1)
                 HStack(alignment: .firstTextBaseline) {
                     Text("\(self.tracks.count) 首歌曲")

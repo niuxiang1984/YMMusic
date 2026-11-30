@@ -102,7 +102,7 @@ final class LocalImportedMusicStore: ObservableObject {
             let coverURL = directory.appendingPathComponent("\(abs(id)).jpg")
             if (try? artwork.write(to: coverURL)) != nil { coverPath = coverURL.absoluteString }
         }
-        var lyric = metadata.first { $0.commonKey == .commonKeyLyrics }?.stringValue
+        var lyric = metadata.first { ($0.identifier?.rawValue.lowercased().contains("lyric") ?? false) || ($0.key as? String)?.lowercased().contains("lyr") == true }?.stringValue
         if lyric == nil {
             let sidecar = source.deletingPathExtension().appendingPathExtension("lrc")
             lyric = try? String(contentsOf: sidecar, encoding: .utf8)
