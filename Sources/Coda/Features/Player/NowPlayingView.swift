@@ -61,6 +61,7 @@ struct NowPlayingView: View {
     @AppStorage("player.singleColumnLyricsVisible") private var showsSingleColumnLyrics = true
     @AppStorage("playerStyle") private var playerStyle = "vinyl"
     @AppStorage("customCoverVersion") private var customCoverVersion = 0
+    @AppStorage("playerKeepScreenAwake") private var keepScreenAwake = false
     @State private var loadedArtwork = CachedImageState()
     @State private var loadedArtworkColors: ArtworkColors = .fallback
     @State private var portraitLyricsEntrancePresented = true
@@ -146,6 +147,10 @@ struct NowPlayingView: View {
         .task(id: player.currentTrack?.id) {
             await player.loadCurrentLyricsIfNeeded()
         }
+        .onAppear { updateIdleTimer() }
+        .onChange(of: keepScreenAwake) { _ in updateIdleTimer() }
+        .onChange(of: player.showNowPlaying) { _ in updateIdleTimer() }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         #endif
         .onChange(of: player.currentTrack?.id) { _ in
             if playlistTrack != nil { playlistTrack = player.currentTrack }
@@ -201,6 +206,10 @@ struct NowPlayingView: View {
     }
 
     #if os(iOS)
+    private func updateIdleTimer() {
+        UIApplication.shared.isIdleTimerDisabled = keepScreenAwake && player.showNowPlaying
+    }
+
     private var customCoverImage: PlatformImage? {
         _ = customCoverVersion
         guard let trackID = player.currentTrack?.id,
@@ -1717,6 +1726,7 @@ struct NowPlayingTrackMoreMenu: View {
     @AppStorage("playerBackground") private var playerBackground = "artwork"
     @AppStorage("playerBackgroundCustomVersion") private var playerBackgroundCustomVersion = 0
     @AppStorage("customCoverVersion") private var customCoverVersion = 0
+    @AppStorage("playerKeepScreenAwake") private var keepScreenAwake = false
     @State private var showsMorePopover = false
     @State private var morePanel: MorePanel = .root
     @State private var showsPhotoPicker = false
@@ -1879,14 +1889,9 @@ struct NowPlayingTrackMoreMenu: View {
     }
 
     private var morePanelHeight: CGFloat {
-        switch morePanel {
-        case .root: return 540
-        case .lyricsSource: return 360
-        case .sleepTimer: return 340
-        case .playerStyle: return 140
-        case .background: return 180
-        case .artists: return 240
-        }
+        // Every panel keeps the root panel's height so the popover frame
+        // never shifts when a second-level panel opens.
+        540
     }
 
     @ViewBuilder
@@ -1926,6 +1931,7 @@ struct NowPlayingTrackMoreMenu: View {
                  chevron: true) {
             morePanel = .background
         }
+        keepAwakeRow
         panelRow("自定义封面", systemImage: "photo.badge.plus") {
             presentPhotoPicker(purpose: "cover")
         }
@@ -1977,6 +1983,7 @@ struct NowPlayingTrackMoreMenu: View {
         panelRow("睡眠定时", systemImage: "timer", subtitle: sleepTimerStatus, chevron: true) {
             morePanel = .sleepTimer
         }
+        keepAwakeRow
         panelRow("歌词来源", systemImage: "quote.bubble", chevron: true) {
             morePanel = .lyricsSource
         }
@@ -1991,6 +1998,17 @@ struct NowPlayingTrackMoreMenu: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
             .frame(minHeight: 40)
+    }
+
+    private var keepAwakeRow: some View {
+        HStack {
+            Label("播放页长亮", systemImage: "sun.max")
+            Spacer()
+            Toggle("", isOn: $keepScreenAwake)
+                .labelsHidden()
+        }
+        .frame(height: 40)
+        .padding(.horizontal, 16)
     }
 
     private func panelHeader(_ title: String) -> some View {
