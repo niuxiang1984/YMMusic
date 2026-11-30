@@ -1006,12 +1006,23 @@ enum NeteaseAPI {
         guard track.duration > 0 else { throw OfflineAudioError.unavailable }
         var byteCount = Int64(track.duration * 16_000)
         var format = OfflineAudioFormat(rawValue: url.pathExtension.lowercased()) ?? .mp3
-        var request = URLRequest(url: url)
-        request.httpMethod = "HEAD"
-        if let (_, response) = try? await URLSession.shared.data(for: request),
-           let http = response as? HTTPURLResponse {
-            if http.expectedContentLength > 0 { byteCount = http.expectedContentLength }
-            if let mime = http.mimeType?.lowercased() {
+        // Signed CDN URLs often hide the extension and CDNs mislabel the
+        // MIME type, so read the first bytes and trust the file magic.
+        var request = URLRequest(url: url, timeoutInterval: 6)
+        request.setValue("bytes=0-41", forHTTPHeaderField: "Range")
+        request.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
+        if let (data, response) = try? await URLSession.shared.data(for: request),
+           let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) {
+            if http.statusCode == 206,
+               let range = http.value(forHTTPHeaderField: "Content-Range"),
+               let size = range.split(separator: "/").last.flatMap({ Int64($0) }) {
+                byteCount = size
+            } else if http.expectedContentLength > 0 { byteCount = http.expectedContentLength }
+            let bytes = [UInt8](data.prefix(42))
+            if bytes.starts(with: [0x66, 0x4C, 0x61, 0x43]) { format = .flac }
+            else if bytes.count >= 8, Array(bytes[4..<8]) == [0x66, 0x74, 0x79, 0x70] { format = .m4a }
+            else if bytes.starts(with: [0x49, 0x44, 0x33]) || (bytes.count >= 2 && bytes[0] == 0xFF && bytes[1] & 0xE0 == 0xE0) { format = .mp3 }
+            else if let mime = http.mimeType?.lowercased() {
                 if mime.contains("flac") { format = .flac }
                 else if mime.contains("mp4") || mime.contains("m4a") || mime.contains("aac") { format = .m4a }
                 else if mime.contains("mpeg") || mime.contains("mp3") { format = .mp3 }

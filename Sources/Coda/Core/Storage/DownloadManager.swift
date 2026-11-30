@@ -754,7 +754,12 @@ final class DownloadManager: ObservableObject {
             }
             let job = catalog.jobs[i]
             if job.status == .complete { transport.acknowledge(receipt); return }
-            guard [200, 206].contains(receipt.statusCode), descriptor.identity.format.accepts(mimeType: receipt.mimeType) else {
+            // Generic resources (custom sources) guess their format before
+            // the transfer and CDNs often omit or mislabel the MIME type;
+            // their completeness is proven by decoding, not by this hint.
+            let isGeneric = descriptor.identity.contentMD5 == String(repeating: "0", count: 32)
+            guard [200, 206].contains(receipt.statusCode),
+                  isGeneric || descriptor.identity.format.accepts(mimeType: receipt.mimeType) else {
                 transport.acknowledge(receipt)
                 if [401, 403, 404, 416].contains(receipt.statusCode), job.retries < 1 {
                     try? await persistence.saveResumeData(nil, jobID: job.id)

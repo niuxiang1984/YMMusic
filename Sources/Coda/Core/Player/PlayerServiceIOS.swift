@@ -129,6 +129,8 @@ final class PlayerService: ObservableObject {
     var showsPlaybackLoading: Bool {
         isLoadingQishuiFeed || fmLoadID != nil
             || (isPlaying && (trackResolution?.generation == resolveGeneration || isBuffering))
+    private var prematureEndTrackID: Int?
+    private var prematureEndRetries = 0
     }
     @Published private var trackResolution: (generation: Int, task: Task<Void, Never>)?
     private var qishuiPrefetch: (trackID: String, quality: AudioQuality, task: Task<Void, Never>)?
@@ -1078,6 +1080,21 @@ final class PlayerService: ObservableObject {
         }
 
         guard isPlaying else { return }
+
+        // A stream that ends well before the track's duration (dropped CDN
+        // connection, truncated file) is not a natural end: re-resolve and
+        // resume where it stopped instead of skipping the rest of the song.
+        if duration > 10, progress < duration * 0.92, let track = currentTrack {
+            if prematureEndTrackID != track.id {
+                prematureEndTrackID = track.id
+                prematureEndRetries = 0
+            }
+            if prematureEndRetries < 2 {
+                prematureEndRetries += 1
+                startPlaying(track, resumeAt: progress)
+                return
+            }
+        }
 
         if repeatMode == .one, !isFMMode {
             scrobbled = false
