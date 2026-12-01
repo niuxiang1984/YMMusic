@@ -89,15 +89,11 @@ struct VinylArtworkView: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: discSize, height: discSize)
-            if spinning {
-                SpinningCover(image: cover, isPlaying: isPlaying, size: discSize, resetID: spinResetID)
-            } else if let cover {
-                Image(platformImage: cover)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: discSize * 0.63, height: discSize * 0.63)
-                    .clipShape(Circle())
-            }
+            // Neighbors render through the same cover view, paused
+            // upright, so the swap to the centered spinning cover is
+            // pixel-identical (ring, placeholder, text) with no pop.
+            SpinningCover(image: cover, isPlaying: spinning && isPlaying, size: discSize,
+                          resetID: spinning ? spinResetID : nil)
             Circle()
                 .fill(Color.black.opacity(0.85))
                 .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
@@ -321,6 +317,10 @@ private struct TonearmView: View {
             // Animate only the play/pause swing; progress-driven movement
             // follows the clock directly without restarting an animation.
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: isPlaying)
+            // A track change moves the needle back to the outer groove;
+            // ease that jump instead of snapping. Progress ticks do not
+            // change duration, so they stay unanimated.
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: duration)
     }
 
     /// Rotation angle that puts the needle tip at the given distance

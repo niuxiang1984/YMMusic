@@ -764,12 +764,15 @@ struct NowPlayingView: View {
                 if playerStyle == "vinyl" {
                     // Paging: slide the container one page so the
                     // pre-rendered neighbor disc lands centered, then
-                    // swap the track and recenter invisibly.
-                    withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) {
+                    // swap the track and recenter invisibly. A timing
+                    // curve lands exactly on the page boundary at its
+                    // end; a spring swapped mid-settle left a residual
+                    // offset that read as a small jump at the swap.
+                    withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.36)) {
                         swipeMotion.offsetX = goNext ? -pageWidth : pageWidth
                         swipeMotion.backdropOpacity = 1
                     }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.36) {
                         if goNext { player.swipeToNext() } else { player.swipeToPrevious() }
                         swipeMotion.offsetX = 0
                         preloadSwipeNeighbors()
@@ -790,7 +793,7 @@ struct NowPlayingView: View {
                         }
                     }
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + (playerStyle == "vinyl" ? 0.4 : 0.22)) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + (playerStyle == "vinyl" ? 0.36 : 0.22)) {
                     Task { @MainActor in
                         // Keep the overlay until the real backdrop has loaded
                         // the same artwork; fading earlier exposes the
