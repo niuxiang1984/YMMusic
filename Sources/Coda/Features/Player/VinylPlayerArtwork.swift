@@ -327,19 +327,35 @@ private struct TonearmView: View {
 
 /// Faint white flowing light drifting over the blurred player backdrop.
 private struct WhiteFlowingLight: View {
+    let active: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var visible = false
+    @State private var startDate: Date?
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
-            let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion || !visible)) { context in
+            let t = visible && !reduceMotion ? max(0, context.date.timeIntervalSince(startDate ?? context.date)) : 0
             GeometryReader { geo in
                 ZStack {
-                    mist(t: t, size: geo.size, speed: 0.38, phase: 0.6, opacity: 0.22)
-                    mist(t: t, size: geo.size, speed: 0.30, phase: 3.4, opacity: 0.18)
+                    mist(t: t, size: geo.size, speed: 0.38, phase: 0.6, opacity: 0.16)
+                    mist(t: t, size: geo.size, speed: 0.30, phase: 3.4, opacity: 0.13)
                 }
             }
         }
+        .opacity(visible ? 1 : 0)
+        .animation(.easeInOut(duration: 0.8), value: visible)
         .allowsHitTesting(false)
+        .task(id: active) {
+            if active {
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                guard !Task.isCancelled else { return }
+                startDate = Date()
+                visible = true
+            } else {
+                visible = false
+                startDate = nil
+            }
+        }
     }
 
     private func mist(t: Double, size: CGSize, speed: Double, phase: Double, opacity: Double) -> some View {
@@ -438,6 +454,7 @@ struct VinylBackgroundView: View {
     /// mist flash and doubled the full-screen blur cost).
     var crossfadeImage: PlatformImage?
     var crossfadeOpacity: Double = 0
+    var mistActive: Bool = true
 
     var body: some View {
         ZStack {
@@ -475,7 +492,7 @@ struct VinylBackgroundView: View {
                         .opacity(crossfadeOpacity)
                 }
             }
-            .overlay { ZStack { tintOverlay; WhiteFlowingLight() } }
+            .overlay { ZStack { tintOverlay; WhiteFlowingLight(active: mistActive) } }
             .clipped()
     }
 
