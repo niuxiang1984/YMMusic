@@ -742,7 +742,7 @@ struct NowPlayingView: View {
                     swipeBackdropOpacity = 0
                     swipeTarget = nil
                     swipeTargetImage = nil
-                    if goNext { player.next() } else { player.previous() }
+                    if goNext { player.swipeToNext() } else { player.swipeToPrevious() }
                     return
                 }
                 swipeTrackAnimating = true
@@ -753,7 +753,7 @@ struct NowPlayingView: View {
                     swipeBackdropOpacity = 1
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
-                    if goNext { player.next() } else { player.previous() }
+                    if goNext { player.swipeToNext() } else { player.swipeToPrevious() }
                     swipeOffsetX = -exitX
                     withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
                         swipeOffsetX = 0

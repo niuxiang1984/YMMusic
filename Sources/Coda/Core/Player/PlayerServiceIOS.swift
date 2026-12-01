@@ -222,24 +222,31 @@ final class PlayerService: ObservableObject {
 
     var hasCurrentTrack: Bool { currentTrack != nil }
 
-    /// The track a swipe-to-next would land on, mirroring next():
-    /// FM feed, inserted play-next, queue advance, repeat-all wrap.
+    /// The track a swipe-to-next lands on: FM feed and inserted
+    /// play-next first, then the queue looping forever — the last
+    /// track wraps to the first whatever the repeat mode says.
     var swipeNextTrack: Track? {
         if isFMMode { return fmUpcoming.first }
         if let inserted = playNextList.first { return inserted }
-        guard !activeQueue.isEmpty else { return nil }
+        guard activeQueue.count > 1 else { return nil }
         guard currentIndex >= 0 else { return activeQueue.first }
-        let idx = currentIndex + 1
-        if idx < activeQueue.count { return activeQueue[idx] }
-        return repeatMode == .all && source.qishuiFeed == nil ? activeQueue.first : nil
+        return activeQueue[(currentIndex + 1) % activeQueue.count]
     }
 
-    /// The track a swipe-to-previous would land on, mirroring previous().
+    /// The track a swipe-to-previous lands on, wrapping the same way.
     var swipePreviousTrack: Track? {
-        guard let idx = PlaybackAdvancePlan.previousIndex(
-            queueCount: activeQueue.count, currentIndex: currentIndex,
-            isFM: isFMMode, repeatMode: repeatMode) else { return nil }
-        return activeQueue[idx]
+        guard activeQueue.count > 1 else { return nil }
+        guard currentIndex >= 0 else { return activeQueue.last }
+        return activeQueue[(currentIndex - 1 + activeQueue.count) % activeQueue.count]
+    }
+
+    func swipeToNext() {
+        if isFMMode || !playNextList.isEmpty { next(); return }
+        if let target = swipeNextTrack { jumpTo(target) }
+    }
+
+    func swipeToPrevious() {
+        if let target = swipePreviousTrack { jumpTo(target) }
     }
 
     // MARK: - Engine
