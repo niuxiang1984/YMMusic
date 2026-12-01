@@ -319,6 +319,55 @@ private struct WhiteFlowingLight: View {
 /// Background for the vinyl style: blurred artwork by default, a custom
 /// picture, the theme's flowing-light backdrop when there is no artwork,
 /// or the theme's black/white when the user picks it.
+
+/// Pre-blurred backdrop snapshots. A live full-screen blur re-renders
+/// on every animation frame and its edges bleed transparent at the
+/// screen ends; a cached snapshot (downscaled, blurred once with
+/// clamped edges) crossfades as a plain image and looks identical
+/// however the track was changed.
+final class BackdropBlurCache {
+    static let shared = BackdropBlurCache()
+    private let cache = NSCache<NSNumber, PlatformImage>()
+
+    func blurred(_ image: PlatformImage) -> PlatformImage {
+        let key = NSNumber(value: UInt(bitPattern: ObjectIdentifier(image)))
+        if let hit = cache.object(forKey: key) { return hit }
+        let result = render(image) ?? image
+        cache.setObject(result, forKey: key)
+        return result
+    }
+
+    private func render(_ image: PlatformImage) -> PlatformImage? {
+        guard let cg = image.cgImageForBackdrop else { return nil }
+        let maxSide: CGFloat = 512
+        let scale = min(1, maxSide / max(CGFloat(cg.width), CGFloat(cg.height)))
+        let size = CGSize(width: max(1, CGFloat(cg.width) * scale), height: max(1, CGFloat(cg.height) * scale))
+        let ci = CIImage(cgImage: cg)
+            .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            .clampedToExtent()
+            .applyingGaussianBlur(sigma: 18)
+            .cropped(to: CGRect(origin: .zero, size: size))
+        let context = CIContext(options: [.useSoftwareRenderer: false])
+        guard let out = context.createCGImage(ci, from: ci.extent) else { return nil }
+        #if os(iOS)
+        return UIImage(cgImage: out)
+        #else
+        return NSImage(cgImage: out, size: size)
+        #endif
+    }
+}
+
+private extension PlatformImage {
+    var cgImageForBackdrop: CGImage? {
+        #if os(iOS)
+        return cgImage
+        #else
+        var rect = CGRect(origin: .zero, size: size)
+        return cgImage(forProposedRect: &rect, context: nil, hints: nil)
+        #endif
+    }
+}
+
 struct VinylBackgroundView: View {
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("playerBackground") private var background = "artwork"
@@ -356,17 +405,15 @@ struct VinylBackgroundView: View {
     private func backdropImage(_ image: PlatformImage, blur: CGFloat) -> some View {
         Color.clear
             .overlay {
-                Image(platformImage: image)
+                Image(platformImage: blur > 0 ? BackdropBlurCache.shared.blurred(image) : image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .blur(radius: blur)
             }
             .overlay {
                 if let crossfadeImage, background == "artwork" {
-                    Image(platformImage: crossfadeImage)
+                    Image(platformImage: blur > 0 ? BackdropBlurCache.shared.blurred(crossfadeImage) : crossfadeImage)
                         .resizable()
                         .aspectRatio(contentMode: .fill)
-                        .blur(radius: blur)
                         .opacity(crossfadeOpacity)
                 }
             }
