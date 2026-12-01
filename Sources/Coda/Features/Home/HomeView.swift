@@ -382,7 +382,6 @@ struct HomePlatformSelector: View {
 }
 #endif
 
-private 
 /// 我的 entry for the home bar: the profile avatar nearly filling its
 /// glass circle, pushing the 我的 page.
 struct HomeAvatarLink: View {
