@@ -71,6 +71,8 @@ struct NowPlayingView: View {
     @State private var portraitArtworkPageFrame: CGRect = .zero
     @State private var portraitControlsCollapsed = false
     @StateObject private var swipeMotion = SwipeMotionState()
+    @State private var swipePrevImage: PlatformImage?
+    @State private var swipeNextImage: PlatformImage?
     @State private var swipeTrackAnimating = false
     @State private var swipeTarget: Track?
     @State private var swipeTargetImage: PlatformImage?
@@ -152,6 +154,7 @@ struct NowPlayingView: View {
             await loadArtwork()
         }
         .task(id: player.currentTrack?.id) {
+            preloadSwipeNeighbors()
             await player.loadCurrentLyricsIfNeeded()
         }
         .onAppear { updateIdleTimer() }
@@ -674,9 +677,10 @@ struct NowPlayingView: View {
             let displayedFrame = frame.insetBy(dx: pausedInset, dy: pausedInset)
             Group {
                 if playerStyle == "vinyl", expanded {
-                    VinylArtworkView(image: artworkImage, isPlaying: player.isPlaying,
+                    VinylArtworkView(image: vinylArtworkImage, isPlaying: player.isPlaying,
                                      duration: player.duration,
-                                     motion: swipeMotion)
+                                     motion: swipeMotion,
+                                     previousImage: swipePrevImage, nextImage: swipeNextImage)
                 } else {
                     NowPlayingPortraitArtwork(image: artworkImage, isArtworkPage: expanded, isPlaying: player.isPlaying)
                         .modifier(SwipeMotionOffset(motion: swipeMotion, enabled: expanded))
@@ -707,9 +711,15 @@ struct NowPlayingView: View {
                 suppressArtworkAlbumTap = true
                 let target = swipePeekTrack(next: translation.width < 0)
                 if let target {
-                    preloadSwipeTarget(target)
-                    swipeMotion.offsetX = translation.width
-                    swipeMotion.backdropOpacity = min(1, abs(translation.width) / 120)
+                    let pageWidth = swipeMotion.pageWidth > 0 ? swipeMotion.pageWidth : 520
+                    let clamped = min(max(translation.width, -pageWidth), pageWidth)
+                    if swipeTarget?.id != target.id {
+                        swipeTarget = target
+                        swipeTargetImage = translation.width < 0 ? swipeNextImage : swipePrevImage
+                        if swipeTargetImage == nil { preloadSwipeTarget(target) }
+                    }
+                    swipeMotion.offsetX = clamped
+                    swipeMotion.backdropOpacity = min(1, abs(clamped) / (pageWidth * 0.55))
                 } else {
                     swipeTarget = nil
                     swipeTargetImage = nil
@@ -746,22 +756,37 @@ struct NowPlayingView: View {
                 }
                 swipeTrackAnimating = true
                 preloadSwipeTarget(target)
-                let exitX: CGFloat = goNext ? -520 : 520
-                withAnimation(.easeOut(duration: 0.22)) {
-                    swipeMotion.offsetX = exitX
-                    swipeMotion.backdropOpacity = 1
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
-                    if goNext { player.swipeToNext() } else { player.swipeToPrevious() }
-                    swipeMotion.offsetX = -exitX
-                    // Let the track change's synchronous work (engine
-                    // reset, metadata, state save) finish before the
-                    // entry spring starts, or it hitches mid-flight.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
-                        withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
-                            swipeMotion.offsetX = 0
+                let pageWidth = swipeMotion.pageWidth > 0 ? swipeMotion.pageWidth : 520
+                if playerStyle == "vinyl" {
+                    // Paging: slide the container one page so the
+                    // pre-rendered neighbor disc lands centered, then
+                    // swap the track and recenter invisibly.
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.9)) {
+                        swipeMotion.offsetX = goNext ? -pageWidth : pageWidth
+                        swipeMotion.backdropOpacity = 1
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                        if goNext { player.swipeToNext() } else { player.swipeToPrevious() }
+                        swipeMotion.offsetX = 0
+                        preloadSwipeNeighbors()
+                    }
+                } else {
+                    let exitX: CGFloat = goNext ? -520 : 520
+                    withAnimation(.easeOut(duration: 0.22)) {
+                        swipeMotion.offsetX = exitX
+                        swipeMotion.backdropOpacity = 1
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                        if goNext { player.swipeToNext() } else { player.swipeToPrevious() }
+                        swipeMotion.offsetX = -exitX
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+                            withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
+                                swipeMotion.offsetX = 0
+                            }
                         }
                     }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + (playerStyle == "vinyl" ? 0.4 : 0.22)) {
                     Task { @MainActor in
                         // Keep the overlay until the real backdrop has loaded
                         // the same artwork; fading earlier exposes the
@@ -785,6 +810,38 @@ struct NowPlayingView: View {
 
     private func swipePeekTrack(next: Bool) -> Track? {
         next ? player.swipeNextTrack : player.swipePreviousTrack
+    }
+
+    /// The centered disc after a swipe swap: the preloaded target
+    /// cover fills in until the real artwork state lands, so the
+    /// disc never flashes its placeholder mid-settle.
+    private var vinylArtworkImage: PlatformImage? {
+        if let artworkImage { return artworkImage }
+        if swipeTarget?.id == player.currentTrack?.id { return swipeTargetImage }
+        return nil
+    }
+
+    /// Neighbor covers load ahead of any swipe, so paging only
+    /// translates already-rendered discs.
+    private func preloadSwipeNeighbors() {
+        let previous = player.swipePreviousTrack
+        let next = player.swipeNextTrack
+        if previous?.id != next?.id || previous != nil {
+            Task { @MainActor in
+                if let previous, let url = previous.album.picUrl?.resizedImageURL(1536) {
+                    let image = await ImageCache.shared.image(for: url) { _ in }
+                    if player.swipePreviousTrack?.id == previous.id { swipePrevImage = image }
+                } else {
+                    swipePrevImage = nil
+                }
+                if let next, let url = next.album.picUrl?.resizedImageURL(1536) {
+                    let image = await ImageCache.shared.image(for: url) { _ in }
+                    if player.swipeNextTrack?.id == next.id { swipeNextImage = image }
+                } else {
+                    swipeNextImage = nil
+                }
+            }
+        }
     }
 
     private func preloadSwipeTarget(_ track: Track) {
@@ -1148,10 +1205,11 @@ struct NowPlayingView: View {
         let content = HStack(spacing: 0) {
             VStack(spacing: 0) {
                 if isVinyl {
-                    VinylArtworkView(image: artworkImage, isPlaying: player.isPlaying,
+                    VinylArtworkView(image: vinylArtworkImage, isPlaying: player.isPlaying,
                                      duration: player.duration,
                                      discScale: 0.935, verticalOffset: 0, tonearmScale: 0.87, tonearmPivotXOffset: 0.04,
-                                     motion: swipeMotion)
+                                     motion: swipeMotion,
+                                     previousImage: swipePrevImage, nextImage: swipeNextImage)
                         .frame(width: coverSize, height: coverSize)
                         .accessibilityIdentifier("landscapePlayerArtwork")
                 } else {
@@ -2937,6 +2995,9 @@ private struct DesktopPlayerHandle: View {
 final class SwipeMotionState: ObservableObject {
     @Published var offsetX: CGFloat = 0
     @Published var backdropOpacity: Double = 0
+    /// Width of one disc page, reported by the artwork view so the
+    /// gesture can page exactly one disc over.
+    @Published var pageWidth: CGFloat = 0
 }
 
 private struct SwipeMotionOffset: ViewModifier {

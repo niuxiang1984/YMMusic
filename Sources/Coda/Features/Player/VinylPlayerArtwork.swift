@@ -25,6 +25,12 @@ struct VinylArtworkView: View {
     /// directly so a swipe re-renders only this artwork, never the
     /// whole player page.
     @ObservedObject var motion: SwipeMotionState
+    /// Pre-rendered neighbor covers for paging swipes: the incoming
+    /// disc is already on screen beside the current one, so a swipe
+    /// only translates the container and never swaps artwork
+    /// mid-animation.
+    var previousImage: PlatformImage?
+    var nextImage: PlatformImage?
 
     var body: some View {
         GeometryReader { geometry in
@@ -41,30 +47,53 @@ struct VinylArtworkView: View {
                 // (a live blur re-renders every frame while sliding),
                 // kept as dark as the original blurred ellipse.
                 ZStack {
-                    // The shadow is baked into the disc asset (canvas
-                    // 1152 around the 976 disc, center unchanged), so
-                    // disc and shadow slide as one image layer and the
-                    // center hole stays aligned with the cover.
-                    Image("VinylDisc")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: discSize * 1152 / 976, height: discSize * 1152 / 976)
-                    SpinningCover(image: image, isPlaying: isPlaying, size: discSize)
-                    Circle()
-                        .fill(Color.black.opacity(0.85))
-                        .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
-                        .frame(width: discSize * 0.045, height: discSize * 0.045)
+                    discUnit(previousImage, discSize: discSize, spinning: false)
+                        .offset(x: -geometry.size.width)
+                    discUnit(image, discSize: discSize, spinning: true)
+                    discUnit(nextImage, discSize: discSize, spinning: false)
+                        .offset(x: geometry.size.width)
                 }
                 .frame(width: discSize, height: discSize)
                 .position(x: center.x, y: center.y)
                 .offset(x: motion.offsetX)
+                .onAppear { motion.pageWidth = geometry.size.width }
+                .onChange(of: geometry.size.width) { motion.pageWidth = $0 }
                 TonearmView(isPlaying: isPlaying, duration: duration,
                             size: size * tonearmScale, discSize: discSize,
                             center: center,
                             pivotXOffset: size * tonearmPivotXOffset)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
+            .clipped()
         }
+    }
+
+    /// One disc: the shadow is baked into the disc asset (canvas 1152
+    /// around the 976 disc, center unchanged), so disc and shadow
+    /// slide as one image layer and the center hole stays aligned
+    /// with the cover. Only the centered disc's cover spins.
+    @ViewBuilder
+    private func discUnit(_ cover: PlatformImage?, discSize: CGFloat, spinning: Bool) -> some View {
+        ZStack {
+            Image("VinylDisc")
+                .resizable()
+                .scaledToFit()
+                .frame(width: discSize * 1152 / 976, height: discSize * 1152 / 976)
+            if spinning {
+                SpinningCover(image: cover, isPlaying: isPlaying, size: discSize)
+            } else if let cover {
+                Image(platformImage: cover)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: discSize * 0.63, height: discSize * 0.63)
+                    .clipShape(Circle())
+            }
+            Circle()
+                .fill(Color.black.opacity(0.85))
+                .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
+                .frame(width: discSize * 0.045, height: discSize * 0.045)
+        }
+        .frame(width: discSize, height: discSize)
     }
 }
 
