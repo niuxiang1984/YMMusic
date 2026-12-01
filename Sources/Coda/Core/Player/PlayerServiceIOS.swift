@@ -222,30 +222,48 @@ final class PlayerService: ObservableObject {
 
     var hasCurrentTrack: Bool { currentTrack != nil }
 
-    /// The track a swipe-to-next lands on: FM feed and inserted
-    /// play-next first, then the queue looping forever — the last
-    /// track wraps to the first whatever the repeat mode says.
+    /// Swipe switching follows the play mode and never runs out:
+    /// sequential loops the list end to end, shuffle picks a random
+    /// track each time. FM feed and inserted play-next still lead.
+    private var swipeGeneration = 0
+
     var swipeNextTrack: Track? {
         if isFMMode { return fmUpcoming.first }
         if let inserted = playNextList.first { return inserted }
         guard activeQueue.count > 1 else { return nil }
         guard currentIndex >= 0 else { return activeQueue.first }
+        if shuffleEnabled { return activeQueue[swipeRandomIndex] }
         return activeQueue[(currentIndex + 1) % activeQueue.count]
     }
 
-    /// The track a swipe-to-previous lands on, wrapping the same way.
     var swipePreviousTrack: Track? {
         guard activeQueue.count > 1 else { return nil }
         guard currentIndex >= 0 else { return activeQueue.last }
+        if shuffleEnabled { return activeQueue[swipeRandomIndex] }
         return activeQueue[(currentIndex - 1 + activeQueue.count) % activeQueue.count]
     }
 
+    /// A stable random index for the current swipe: fixed while the
+    /// finger drags (the peek is read many times), new after each
+    /// committed swipe.
+    private var swipeRandomIndex: Int {
+        var hasher = Hasher()
+        hasher.combine(currentIndex)
+        hasher.combine(swipeGeneration)
+        hasher.combine(activeQueue.count)
+        var idx = abs(hasher.finalize()) % activeQueue.count
+        if idx == currentIndex { idx = (idx + 1) % activeQueue.count }
+        return idx
+    }
+
     func swipeToNext() {
+        swipeGeneration += 1
         if isFMMode || !playNextList.isEmpty { next(); return }
         if let target = swipeNextTrack { jumpTo(target) }
     }
 
     func swipeToPrevious() {
+        swipeGeneration += 1
         if let target = swipePreviousTrack { jumpTo(target) }
     }
 
