@@ -121,7 +121,11 @@ struct AlbumDetailView: View {
             }
         }
         .loadingCrossfade(album == nil && isLoading)
+        #if os(iOS)
+        .background { HomeBackground(colorScheme: colorScheme) }
+        #else
         .musicLibraryArtworkBackground(album?.picUrl)
+        #endif
         .musicLibraryNavigationTitle(album?.name ?? String(localized: "专辑"), enabled: true)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -175,6 +179,14 @@ struct AlbumDetailView: View {
         }
     }
 
+    private var albumShowsArtwork: Bool {
+        #if os(iOS)
+        return false
+        #else
+        return true
+        #endif
+    }
+
     @ViewBuilder
     private func albumHeader(_ album: AlbumDetail) -> some View {
         PlaylistHeader(
@@ -183,7 +195,8 @@ struct AlbumDetailView: View {
             avatarURL: album.artist?.picUrl,
             metadataText: album.publishTime > 0 ? "\(tracks.count) 首歌曲 · \(totalDuration) · \(Formatters.date(fromMS: album.publishTime))" : "\(tracks.count) 首歌曲 · \(totalDuration)",
             filter: $filter, searchFocused: $searchFocused,
-            searchPlaceholder: String(localized: "在专辑中搜索")
+            searchPlaceholder: String(localized: "在专辑中搜索"),
+            showsArtwork: albumShowsArtwork
         ) {
             PlaylistPrimaryActions(
                 isSaved: isSubscribed, canSave: account.provider.supports(.collectionAlbums) && account.isLoggedIn && !isLoading,
