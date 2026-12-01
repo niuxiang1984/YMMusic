@@ -1146,22 +1146,23 @@ private struct SettingsTabView: View {
 
     var body: some View {
         SettingsView()
-            .safeAreaInset(edge: .top) {
-                HStack(alignment: .center) {
-                    Text("设置")
-                        .tierTitleStyle()
-                    Spacer(minLength: 12)
+            .appRootNavigationTitle(String(localized: "设置"))
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
                     NavigationLink {
                         LibraryView(showLogin: $showLogin, showsSettingsButton: false)
                     } label: {
                         avatarIcon
+                            .frame(width: 28, height: 28)
+                            .clipShape(Circle())
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .compatGlass(interactive: true, in: Capsule())
+                            .contentShape(Capsule())
                     }
                     .accessibilityLabel("我的")
                 }
-                .padding(.horizontal, Theme.Layout.contentInset)
-                .padding(.vertical, 6)
             }
-            .rootNavigationBarHiddenOnPhone(true)
     }
 
     private var avatarIcon: some View {

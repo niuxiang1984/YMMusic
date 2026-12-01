@@ -232,6 +232,73 @@ struct HomeView: View {
 /// Beans-style platform switcher at the top-left of the iOS home: the current
 /// platform's logo sits in a liquid-glass circle, tapping it opens the platform
 /// list, and picking one switches the home to that platform's content directly.
+/// Toolbar variant of the platform switcher for the system navigation
+/// bar: logo capsule plus platform name, menu on tap.
+struct HomePlatformMenuButton: View {
+    @EnvironmentObject private var account: AccountStore
+
+    var body: some View {
+        Menu {
+            ForEach(MusicProvider.allCases) { provider in
+                Button {
+                    Task { try? await MusicAccountManager.shared.selectProvider(provider) }
+                } label: {
+                    Label {
+                        Text(provider.name)
+                    } icon: {
+                        Image(logoName(provider))
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 20, height: 20)
+                    }
+                    if account.provider == provider {
+                        Image(systemName: "checkmark")
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(logoName(account.provider))
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 30, height: 30)
+                    .clipShape(Circle())
+                Text(shortName(account.provider))
+                    .font(Theme.Typography.sectionTitle.weight(.semibold))
+            }
+            .padding(.horizontal, 6)
+            .frame(height: 40)
+            .compatGlass(interactive: true, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .accessibilityLabel("切换平台，当前\(account.provider.name)")
+    }
+
+    private func shortName(_ provider: MusicProvider) -> String {
+        switch provider {
+        case .netease: return "网易云"
+        case .qq: return "QQ音乐"
+        case .kugou: return "酷狗"
+        case .kuwo: return "酷我"
+        case .qishui: return "汽水"
+        case .bodian: return "波点"
+        case .migu: return "咪咕"
+        }
+    }
+
+    private func logoName(_ provider: MusicProvider) -> String {
+        switch provider {
+        case .netease: return "PlatformNetease"
+        case .qq: return "PlatformQQ"
+        case .kugou: return "PlatformKugou"
+        case .kuwo: return "PlatformKuwo"
+        case .qishui: return "PlatformQishui"
+        case .bodian: return "PlatformBodian"
+        case .migu: return "PlatformMigu"
+        }
+    }
+}
+
 struct HomePlatformSelector: View {
     var onRefresh: (() -> Void)?
     @EnvironmentObject private var account: AccountStore
@@ -372,7 +439,6 @@ private struct StandardHomeView: View {
         .loadingCrossfade(model.loadingModules)
         .background { HomeBackground(colorScheme: colorScheme) }
         .appRootNavigationTitle(homeTitle)
-        .rootNavigationBarHiddenOnPhone(true)
         .task(id: likedCoverContext) {
             await loadLikedCovers(context: likedCoverContext)
         }
@@ -390,15 +456,27 @@ private struct StandardHomeView: View {
             await covers
         }
         #if os(iOS)
-        .safeAreaInset(edge: .top) {
-            HomePlatformSelector {
-                Task {
-                    async let reload: Void = model.reload(loggedIn: account.isLoggedIn)
-                    async let discoveryLoad: Void = discovery.load(loggedIn: account.isLoggedIn, force: true)
-                    _ = await (reload, discoveryLoad)
-                }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                HomePlatformMenuButton()
             }
-            .padding(.vertical, 6)
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    Task {
+                        async let reload: Void = model.reload(loggedIn: account.isLoggedIn)
+                        async let discoveryLoad: Void = discovery.load(loggedIn: account.isLoggedIn, force: true)
+                        _ = await (reload, discoveryLoad)
+                    }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: 36, height: 36)
+                        .compatGlass(interactive: true, in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("刷新")
+            }
         }
         #endif
         .safeAreaInset(edge: .top) {

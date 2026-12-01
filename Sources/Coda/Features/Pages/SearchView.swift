@@ -386,22 +386,21 @@ struct SearchView: View {
             }
         }
         #endif
+        #if os(iOS)
+        .modifier(SearchRootTitle(isTabRoot: isTabRoot, title: searchText.isEmpty
+                                  ? String(localized: "探索")
+                                  : String(localized: "搜索：\(searchText)")))
+        .safeAreaInset(edge: .top) {
+            if isTabRoot {
+                inlineSearchField
+                    .padding(.horizontal, phoneLayout.contentInset)
+                    .padding(.vertical, 6)
+            }
+        }
+        #else
         .appRootNavigationTitle(searchText.isEmpty
                                 ? String(localized: "探索")
                                 : String(localized: "搜索：\(searchText)"))
-        .rootNavigationBarHiddenOnPhone(isTabRoot)
-        #if os(iOS)
-        .safeAreaInset(edge: .top) {
-            if isTabRoot {
-                VStack(alignment: .leading, spacing: Theme.Spacing.control) {
-                    Text(String(localized: "搜索"))
-                        .tierTitleStyle()
-                    inlineSearchField
-                }
-                .padding(.horizontal, phoneLayout.contentInset)
-                .padding(.vertical, 6)
-            }
-        }
         #endif
         .task(id: "\(model.tab.rawValue):\(String(describing: model.scope)):\(searchText)") {
             do { try await Task.sleep(nanoseconds: 400_000_000) } catch { return }
@@ -816,3 +815,24 @@ struct SearchView: View {
         }
     }
 }
+
+
+#if os(iOS)
+/// Tab-root search keeps a permanent centered inline title; pushed
+/// search keeps the large collapsing title.
+private struct SearchRootTitle: ViewModifier {
+    var isTabRoot: Bool
+    var title: String
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isTabRoot {
+            content
+                .navigationTitle(String(localized: "搜索"))
+                .navigationBarTitleDisplayMode(.inline)
+        } else {
+            content.appRootNavigationTitle(title)
+        }
+    }
+}
+#endif

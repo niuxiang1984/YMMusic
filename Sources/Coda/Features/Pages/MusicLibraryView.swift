@@ -46,11 +46,9 @@ private struct MusicLibraryContent: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background { HomeBackground(colorScheme: colorScheme) }
-        .safeAreaInset(edge: .top) {
-            HStack(alignment: .center) {
-                Text(String(localized: "音乐库"))
-                    .tierTitleStyle()
-                Spacer(minLength: 12)
+        .appRootNavigationTitle(String(localized: "音乐库"))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button { showCreate = true } label: {
                         Label("新建歌单", systemImage: "plus")
@@ -66,15 +64,9 @@ private struct MusicLibraryContent: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
-                        .font(.system(size: 22))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
                 }
             }
-            .padding(.horizontal, phoneLayout.contentInset)
-            .padding(.vertical, 6)
         }
-        .rootNavigationBarHiddenOnPhone(true)
         .alert("新建歌单", isPresented: $showCreate) {
             TextField("歌单名称", text: $newPlaylistName)
             Button("取消", role: .cancel) { newPlaylistName = "" }

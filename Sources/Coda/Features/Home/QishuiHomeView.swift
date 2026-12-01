@@ -41,20 +41,31 @@ struct QishuiHomeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         #if os(iOS)
-        .safeAreaInset(edge: .top) {
-            HomePlatformSelector {
-                Task {
-                    async let chartsLoad: Void = charts.load(loggedIn: account.isLoggedIn, force: true)
-                    async let discoveryLoad: Void = discovery.load(loggedIn: account.isLoggedIn, force: true)
-                    _ = await (chartsLoad, discoveryLoad)
-                }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                HomePlatformMenuButton()
             }
-            .padding(.vertical, 6)
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    Task {
+                        async let chartsLoad: Void = charts.load(loggedIn: account.isLoggedIn, force: true)
+                        async let discoveryLoad: Void = discovery.load(loggedIn: account.isLoggedIn, force: true)
+                        _ = await (chartsLoad, discoveryLoad)
+                    }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: 36, height: 36)
+                        .compatGlass(interactive: true, in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("刷新")
+            }
         }
         #endif
         .background { HomeBackground(colorScheme: colorScheme) }
         .appRootNavigationTitle(homeTitle)
-        .rootNavigationBarHiddenOnPhone(true)
         #if os(macOS)
         .task {
             let icons = await ListeningModeIcons.thumbnails.value

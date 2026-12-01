@@ -87,31 +87,14 @@ struct DownloadedMusicView: View {
         .loadingCrossfade(!downloads.isReady && downloads.errorMessage == nil)
         // Same dark/light main background as the other tabs.
         .background { HomeBackground(colorScheme: colorScheme) }
-        .musicLibraryNavigationTitle(collection?.name ?? String(localized: "已下载"), enabled: trackLayout.usesPanel)
+        .musicLibraryNavigationTitle(collection?.name ?? (isTabRoot ? String(localized: "我的音乐") : String(localized: "已下载")), enabled: trackLayout.usesPanel)
         #if os(iOS)
-        .safeAreaInset(edge: .top) {
-            if isTabRoot {
-                ZStack {
-                    Text(collection?.name ?? String(localized: "我的音乐"))
-                        .tierTitleStyle()
-                        .lineLimit(1)
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("\(tracks.count) 首歌曲")
-                            .font(Theme.Typography.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        Spacer(minLength: 12)
-                        downloadQueueButton
-                    }
-                }
-                .padding(.horizontal, Theme.Layout.contentInset)
-                .padding(.vertical, 6)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                downloadQueueButton
             }
         }
-        #endif
-        .rootNavigationBarHiddenOnPhone(isTabRoot)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(trackLayout.usesPanel || collectionID != nil ? .inline : .large)
+        .navigationBarTitleDisplayMode(isTabRoot ? .large : (trackLayout.usesPanel || collectionID != nil ? .inline : .large))
         #endif
         .panelRefresh(key: "downloads") { force in
             await downloads.start()
@@ -193,20 +176,12 @@ struct DownloadedMusicView: View {
 
     private func downloadsHeader(tracks: [Track]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.control) {
-            if !isTabRoot {
-                ZStack {
-                    Text(collection?.name ?? String(localized: "我的音乐"))
-                        .tierTitleStyle()
-                        .lineLimit(1)
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("\(self.tracks.count) 首歌曲")
-                            .font(Theme.Typography.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        Spacer(minLength: 12)
-                        downloadQueueButton
-                    }
-                }
+            HStack(alignment: .firstTextBaseline) {
+                Text("\(self.tracks.count) 首歌曲")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 12)
             }
             HStack(spacing: Theme.Spacing.small) {
                 HStack(spacing: 6) {
