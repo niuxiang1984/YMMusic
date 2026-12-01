@@ -70,8 +70,12 @@ struct NowPlayingView: View {
     @State private var portraitPreparedLyricsTrackID: Int?
     @State private var portraitArtworkPageFrame: CGRect = .zero
     @State private var portraitControlsCollapsed = false
-    @State private var swipeTrackOffset: CGFloat = 0
+    @State private var swipeOffsetX: CGFloat = 0
     @State private var swipeTrackAnimating = false
+    @State private var swipeTarget: Track?
+    @State private var swipeTargetImage: PlatformImage?
+    @State private var swipeBackdropOpacity: Double = 0
+    @AppStorage("playerBackground") private var playerBackgroundMode = "artwork"
     @State private var suppressArtworkAlbumTap = false
     @State private var portraitControlsHeight: CGFloat = 320
     @State private var portraitControlsActivityGeneration = 0
@@ -233,6 +237,27 @@ struct NowPlayingView: View {
 
     @ViewBuilder
     private var backdrop: some View {
+        ZStack {
+            baseBackdrop
+            #if os(iOS)
+            if let swipeTargetImage, playerStyle != "vinyl" || playerBackgroundMode == "artwork" {
+                Color.clear
+                    .overlay {
+                        Image(platformImage: swipeTargetImage)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .blur(radius: 72)
+                    }
+                    .clipped()
+                    .ignoresSafeArea()
+                    .opacity(swipeBackdropOpacity)
+            }
+            #endif
+        }
+    }
+
+    @ViewBuilder
+    private var baseBackdrop: some View {
         #if os(iOS)
         if playerStyle == "vinyl" {
             VinylBackgroundView(artwork: artworkImage)
@@ -496,7 +521,7 @@ struct NowPlayingView: View {
             .accessibilityHidden(showsArtwork)
 
             portraitArtworkContent(width: width)
-                .simultaneousGesture(swipeUpToNextGesture)
+                .simultaneousGesture(swipeTrackGesture)
                 .offset(y: showsArtwork || reducePlayerMotion ? 0 : -300)
                 .opacity(showsArtwork ? 1 : 0)
                 .allowsHitTesting(showsArtwork)
@@ -648,14 +673,14 @@ struct NowPlayingView: View {
             Group {
                 if playerStyle == "vinyl", expanded {
                     VinylArtworkView(image: artworkImage, isPlaying: player.isPlaying,
-                                     duration: player.duration)
+                                     duration: player.duration,
+                                     discOffsetX: swipeOffsetX)
                 } else {
                     NowPlayingPortraitArtwork(image: artworkImage, isArtworkPage: expanded, isPlaying: player.isPlaying)
+                        .offset(x: expanded ? swipeOffsetX : 0)
                 }
             }
                 .frame(width: displayedFrame.width, height: displayedFrame.height)
-                .offset(y: expanded ? swipeTrackOffset : 0)
-                .opacity(expanded ? swipeTrackOpacity : 1)
                 .position(x: displayedFrame.midX, y: displayedFrame.midY)
                 .animation(PortraitPageMotion.artwork(reduced: reducePlayerMotion), value: expanded)
                 .animation(reducePlayerMotion ? nil : PortraitPageMotion.smooth(duration: 0.48),
@@ -665,53 +690,102 @@ struct NowPlayingView: View {
         }
     }
 
-    /// Swipe up on the artwork switches to the next track: the artwork
-    /// follows the finger, slides out upward past the threshold, and the
-    /// next track's artwork springs in from below. Short swipes spring back.
-    private var swipeUpToNextGesture: some Gesture {
-        DragGesture(minimumDistance: 24)
+    /// Horizontal swipe on the artwork changes track, like the reference
+    /// player: the disc (or classic cover) follows the finger while the
+    /// backdrop crossfades to the target track's artwork; past the
+    /// threshold the disc slides out, the track changes, and the next
+    /// disc slides in from the other side. The tonearm never moves.
+    private var swipeTrackGesture: some Gesture {
+        DragGesture(minimumDistance: 18)
             .onChanged { value in
                 guard !swipeTrackAnimating, !reducePlayerMotion else { return }
                 let translation = value.translation
-                guard translation.height < 0,
-                      abs(translation.width) < -translation.height else { return }
-                // An upward drag is a track swipe, never an album tap: the
-                // transparent artwork button would otherwise fire on touch-up.
+                guard abs(translation.width) > abs(translation.height) else { return }
+                // A horizontal drag is a track swipe, never an album tap.
                 suppressArtworkAlbumTap = true
-                swipeTrackOffset = translation.height * 0.6
+                let target = swipePeekTrack(next: translation.width < 0)
+                if let target {
+                    preloadSwipeTarget(target)
+                    swipeOffsetX = translation.width
+                    swipeBackdropOpacity = min(1, abs(translation.width) / 120)
+                } else {
+                    swipeTarget = nil
+                    swipeTargetImage = nil
+                    swipeBackdropOpacity = 0
+                    swipeOffsetX = translation.width * 0.25
+                }
             }
             .onEnded { value in
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                     suppressArtworkAlbumTap = false
                 }
                 let translation = value.translation
-                guard translation.height < -70,
-                      abs(translation.width) < -translation.height else {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                        swipeTrackOffset = 0
+                let predicted = value.predictedEndTranslation
+                let horizontal = abs(translation.width) > abs(translation.height)
+                let committed = horizontal
+                    && (abs(translation.width) > 70 || abs(predicted.width) > 160)
+                guard committed, let target = swipePeekTrack(next: translation.width < 0) else {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                        swipeOffsetX = 0
+                        swipeBackdropOpacity = 0
                     }
+                    swipeTarget = nil
+                    swipeTargetImage = nil
                     return
                 }
+                let goNext = translation.width < 0
                 guard !reducePlayerMotion else {
-                    swipeTrackOffset = 0
-                    player.next()
+                    swipeOffsetX = 0
+                    swipeBackdropOpacity = 0
+                    swipeTarget = nil
+                    swipeTargetImage = nil
+                    if goNext { player.next() } else { player.previous() }
                     return
                 }
                 swipeTrackAnimating = true
-                withAnimation(.easeOut(duration: 0.18)) { swipeTrackOffset = -180 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-                    player.next()
-                    swipeTrackOffset = 180
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                        swipeTrackOffset = 0
+                preloadSwipeTarget(target)
+                let exitX: CGFloat = goNext ? -520 : 520
+                withAnimation(.easeOut(duration: 0.22)) {
+                    swipeOffsetX = exitX
+                    swipeBackdropOpacity = 1
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                    if goNext { player.next() } else { player.previous() }
+                    swipeOffsetX = -exitX
+                    withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
+                        swipeOffsetX = 0
                     }
-                    swipeTrackAnimating = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        withAnimation(.easeOut(duration: 0.3)) {
+                            swipeBackdropOpacity = 0
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                            swipeTarget = nil
+                            swipeTargetImage = nil
+                            swipeTrackAnimating = false
+                        }
+                    }
                 }
             }
     }
 
-    private var swipeTrackOpacity: Double {
-        1 - min(0.35, abs(swipeTrackOffset) / 500)
+    private func swipePeekTrack(next: Bool) -> Track? {
+        if next { return player.upcomingTracks.first }
+        guard player.currentIndex > 0 else {
+            return player.repeatMode == .all ? player.activeQueue.last : nil
+        }
+        return player.activeQueue[player.currentIndex - 1]
+    }
+
+    private func preloadSwipeTarget(_ track: Track) {
+        guard swipeTarget?.id != track.id else { return }
+        swipeTarget = track
+        swipeTargetImage = nil
+        guard let url = track.album.picUrl?.resizedImageURL(1536) else { return }
+        Task { @MainActor in
+            let image = await ImageCache.shared.image(for: url) { _ in }
+            if swipeTarget?.id == track.id { swipeTargetImage = image }
+        }
     }
 
     @ViewBuilder
@@ -1051,15 +1125,13 @@ struct NowPlayingView: View {
                 if isVinyl {
                     VinylArtworkView(image: artworkImage, isPlaying: player.isPlaying,
                                      duration: player.duration,
-                                     discScale: 0.935, verticalOffset: 0, tonearmScale: 0.87, tonearmPivotXOffset: 0.04)
+                                     discScale: 0.935, verticalOffset: 0, tonearmScale: 0.87, tonearmPivotXOffset: 0.04,
+                                     discOffsetX: swipeOffsetX)
                         .frame(width: coverSize, height: coverSize)
-                        .offset(y: swipeTrackOffset)
-                        .opacity(swipeTrackOpacity)
                         .accessibilityIdentifier("landscapePlayerArtwork")
                 } else {
                     artworkView(size: coverSize)
-                        .offset(y: swipeTrackOffset)
-                        .opacity(swipeTrackOpacity)
+                        .offset(x: swipeOffsetX)
                         .accessibilityIdentifier("landscapePlayerArtwork")
                     Spacer(minLength: metadataSpacing)
                     NowPlayingTrackInfoRow(onOpenDestination: openTrackDestination,
@@ -1071,7 +1143,7 @@ struct NowPlayingView: View {
                 }
             }
             .frame(width: leftWidth, height: contentHeight)
-            .simultaneousGesture(swipeUpToNextGesture)
+            .simultaneousGesture(swipeTrackGesture)
 
             Group {
                 if isVinyl, iPadPanel == .lyrics, playlistTrack == nil {

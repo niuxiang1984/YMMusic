@@ -20,6 +20,9 @@ struct VinylArtworkView: View {
     var tonearmScale: CGFloat = 0.80
     /// Tonearm pivot shift right, as a fraction of the shorter side.
     var tonearmPivotXOffset: CGFloat = 0
+    /// Horizontal slide for track-change swipes: the disc, cover and
+    /// shadow move together while the tonearm stays put.
+    var discOffsetX: CGFloat = 0
 
     var body: some View {
         GeometryReader { geometry in
@@ -34,22 +37,22 @@ struct VinylArtworkView: View {
                     .fill(Color.black.opacity(0.8))
                     .frame(width: discSize * 0.94, height: discSize * 0.94)
                     .blur(radius: discSize * 0.045)
-                    .position(x: center.x, y: center.y + discSize * 0.04)
+                    .position(x: center.x + discOffsetX, y: center.y + discSize * 0.04)
                 Image("VinylDisc")
                     .resizable()
                     .scaledToFit()
                     .frame(width: discSize, height: discSize)
-                    .position(x: center.x, y: center.y)
+                    .position(x: center.x + discOffsetX, y: center.y)
                 // The spinning cover and the tonearm are separate views so
                 // their per-frame and per-tick updates never re-render the
                 // static disc and shadow layers.
                 SpinningCover(image: image, isPlaying: isPlaying, size: discSize)
-                    .position(x: center.x, y: center.y)
+                    .position(x: center.x + discOffsetX, y: center.y)
                 Circle()
                     .fill(Color.black.opacity(0.85))
                     .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
                     .frame(width: discSize * 0.045, height: discSize * 0.045)
-                    .position(x: center.x, y: center.y)
+                    .position(x: center.x + discOffsetX, y: center.y)
                 TonearmView(isPlaying: isPlaying, duration: duration,
                             size: size * tonearmScale, discSize: discSize,
                             center: center,
