@@ -58,7 +58,9 @@ extension View {
 
     /// Permanent large title in the system panel, replacing both the
     /// top-left large title and the small inline title. Centered by
-    /// default; leading puts it on the panel's left side.
+    /// default; leading puts it on the panel's left side. The text is
+    /// fixed-size and carries no glass background of its own: at 32pt
+    /// the bar squeezed it into an overflow ellipsis.
     @ViewBuilder
     func panelLargeTitle(_ title: String, leading: Bool = false) -> some View {
         #if os(iOS)
@@ -67,16 +69,18 @@ extension View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if leading {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Text(title)
-                            .font(.system(size: 32, weight: .bold))
-                            .lineLimit(1)
+                    if #available(iOS 26.0, *) {
+                        ToolbarItem(placement: .topBarLeading) { panelTitleText(title) }
+                            .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarItem(placement: .topBarLeading) { panelTitleText(title) }
                     }
                 } else {
-                    ToolbarItem(placement: .principal) {
-                        Text(title)
-                            .font(.system(size: 32, weight: .bold))
-                            .lineLimit(1)
+                    if #available(iOS 26.0, *) {
+                        ToolbarItem(placement: .principal) { panelTitleText(title) }
+                            .sharedBackgroundVisibility(.hidden)
+                    } else {
+                        ToolbarItem(placement: .principal) { panelTitleText(title) }
                     }
                 }
             }
@@ -84,6 +88,13 @@ extension View {
         #else
         self.appRootNavigationTitle(title)
         #endif
+    }
+
+    private func panelTitleText(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 28, weight: .bold))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
     }
 
     /// Obvious frosted system panel: a visible material background on
