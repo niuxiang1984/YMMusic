@@ -382,7 +382,40 @@ struct HomePlatformSelector: View {
 }
 #endif
 
-private struct StandardHomeView: View {
+private 
+/// 我的 entry for the home bar: the profile avatar nearly filling its
+/// glass circle, pushing the 我的 page.
+struct HomeAvatarLink: View {
+    @EnvironmentObject private var account: AccountStore
+    @State private var showLogin = false
+
+    var body: some View {
+        NavigationLink {
+            LibraryView(showLogin: $showLogin, showsSettingsButton: false)
+        } label: {
+            AsyncImage(url: account.profile?.avatarUrl.flatMap { URL(string: $0) }) { phase in
+                if let image = phase.image {
+                    image.resizable().scaledToFill()
+                } else {
+                    Image(systemName: "person.crop.circle.fill")
+                        .resizable().scaledToFit()
+                }
+            }
+            .frame(width: 36, height: 36)
+            .clipShape(Circle())
+            .frame(width: 40, height: 40)
+            .compatGlass(interactive: true, in: Circle())
+            .contentShape(Circle())
+        }
+        .accessibilityLabel("我的")
+        .sheet(isPresented: $showLogin) {
+            LoginSheet()
+                .environmentObject(account)
+        }
+    }
+}
+
+struct StandardHomeView: View {
     private var phoneLayout = PhonePageLayout()
     @ObservedObject private var albumPages = HomeViewModel.shared.albumPages
     @Environment(\.scenePhase) private var scenePhase
@@ -479,6 +512,12 @@ private struct StandardHomeView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("刷新")
+            }
+            if #available(iOS 26.0, *) {
+                ToolbarItem(placement: .topBarTrailing) { HomeAvatarLink() }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .topBarTrailing) { HomeAvatarLink() }
             }
         }
         #endif

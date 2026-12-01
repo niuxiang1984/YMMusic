@@ -65,6 +65,12 @@ struct QishuiHomeView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("刷新")
             }
+            if #available(iOS 26.0, *) {
+                ToolbarItem(placement: .topBarTrailing) { HomeAvatarLink() }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .topBarTrailing) { HomeAvatarLink() }
+            }
         }
         #endif
         .background { HomeBackground(colorScheme: colorScheme) }
