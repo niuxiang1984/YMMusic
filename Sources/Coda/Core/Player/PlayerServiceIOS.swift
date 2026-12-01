@@ -2174,12 +2174,9 @@ final class PlayerService: ObservableObject {
         offlineScanID = UUID()
         offlineIssue = nil
         scheduleUpdatePrefetch()
-        guard offlinePlaybackLease != nil else { return }
-        resolveGeneration += 1
-        clearEngine()
-        releaseCurrentPlaybackResources()
-        isPlaying = false
-        NowPlayingManager.shared.updateElapsed(progress, rate: 0)
+        // A scope change here is a platform switch (browsing only) or a
+        // profile rebind mid-switch: the current song keeps playing,
+        // downloaded or not. Signing out resets playback separately.
     }
 
     // MARK: - Scrobble
