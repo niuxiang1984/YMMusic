@@ -84,10 +84,10 @@ struct VinylArtworkView: View {
         ZStack {
             Ellipse()
                 .fill(RadialGradient(
-                    colors: [Color.black.opacity(0.8), Color.black.opacity(0.28), Color.black.opacity(0)],
-                    center: .center, startRadius: discSize * 0.30, endRadius: discSize * 0.50))
-                .frame(width: discSize, height: discSize)
-                .offset(y: discSize * 0.04)
+                    colors: [Color.black.opacity(0.85), Color.black.opacity(0.45), Color.black.opacity(0)],
+                    center: .center, startRadius: discSize * 0.30, endRadius: discSize * 0.56))
+                .frame(width: discSize * 1.14, height: discSize * 1.14)
+                .offset(y: discSize * 0.045)
             Image("VinylDisc")
                 .resizable()
                 .scaledToFit()
