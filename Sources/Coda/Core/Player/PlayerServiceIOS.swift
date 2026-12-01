@@ -2009,10 +2009,17 @@ final class PlayerService: ObservableObject {
             lease = try? await OfflineStore.shared.acquire(accountScope: scope, trackID: track.id,
                 preferredQuality: preferredQuality ?? SettingsManager.shared.preferredPlaybackQuality.rawValue,
                 allowLowerQuality: anyQuality || !networkState.connected)
+            // Guest downloads stay playable after login.
+            if lease == nil, scope != "guest" {
+                lease = try? await OfflineStore.shared.acquire(accountScope: "guest", trackID: track.id,
+                    preferredQuality: preferredQuality ?? SettingsManager.shared.preferredPlaybackQuality.rawValue,
+                    allowLowerQuality: anyQuality || !networkState.connected)
+            }
         }
         guard let lease else { return nil }
         guard generation == resolveGeneration, scope == offlineAccountScope,
-              lease.descriptor.identity.accountScope == scope else {
+              lease.descriptor.identity.accountScope == scope
+                || lease.descriptor.identity.accountScope == "guest" else {
             try? await OfflineStore.shared.release(lease)
             return nil
         }

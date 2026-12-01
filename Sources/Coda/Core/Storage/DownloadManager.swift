@@ -107,7 +107,7 @@ final class DownloadManager: ObservableObject {
     func localTracks(for context: PlayContext, likedTrackIDs: Set<Int> = []) -> [Track] {
         guard let scope = accountScope else { return [] }
         if let id = context.downloadCollectionID,
-           let collection = collections.first(where: { $0.id == id && $0.accountScope == scope }) {
+           let collection = collections.first(where: { $0.id == id && visibleScopes.contains($0.accountScope) }) {
             return collection.tracks
         }
         switch context.kind {
@@ -130,6 +130,13 @@ final class DownloadManager: ObservableObject {
     }
     let progress = DownloadProgress()
     private(set) var accountScope: String?
+
+    /// Downloads made as a guest stay visible after login: the guest scope
+    /// is always part of the visible library alongside the account scope.
+    private var visibleScopes: [String] {
+        guard let accountScope else { return [] }
+        return accountScope == "guest" ? ["guest"] : [accountScope, "guest"]
+    }
     private let store: OfflineStore
     private let metadata: OfflineMetadataStore
     private let persistence: DownloadCatalogStore
@@ -481,7 +488,7 @@ final class DownloadManager: ObservableObject {
         var changed = false
         // Invalidate every selected attempt before yielding so completion and
         // retry callbacks cannot advance the queue while it is being cancelled.
-        for i in catalog.jobs.indices where ids.contains(catalog.jobs[i].id) && catalog.jobs[i].accountScope == accountScope {
+        for i in catalog.jobs.indices where ids.contains(catalog.jobs[i].id) && visibleScopes.contains(catalog.jobs[i].accountScope) {
             let job = catalog.jobs[i]
             if let owner {
                 guard catalog.jobs[i].owners.remove(owner) != nil else { continue }
@@ -517,8 +524,10 @@ final class DownloadManager: ObservableObject {
         }
         var succeeded = true
         if !deletingTracks.isEmpty {
-            do { try await store.removeDownloads(trackIDs: deletingTracks, accountScope: scope) }
-            catch { succeeded = false }
+            for visibleScope in visibleScopes {
+                do { try await store.removeDownloads(trackIDs: deletingTracks, accountScope: visibleScope) }
+                catch { succeeded = false }
+            }
         }
         if !cancelled.isEmpty || !deletingTracks.isEmpty { await refreshLibrary() }
         await pruneCollections()
@@ -959,16 +968,19 @@ final class DownloadManager: ObservableObject {
         libraryMergedTrackIDs = []
         guard let scope = accountScope else { offlineTracks = []; return }
         let completedAtStart = Dictionary(uniqueKeysWithValues: catalog.jobs.filter {
-            $0.accountScope == scope && $0.status == .complete
+            visibleScopes.contains($0.accountScope) && $0.status == .complete
         }.map { ($0.id, (assetID: $0.assetID, attempt: $0.attempt)) })
-        let available: [OfflineAudioRecord]
-        do { available = try await store.availableRecords(accountScope: scope) }
-        catch { return }
+        var available: [OfflineAudioRecord] = []
+        do {
+            for visibleScope in visibleScopes {
+                available += try await store.availableRecords(accountScope: visibleScope)
+            }
+        } catch { return }
         var result: [OfflineLibraryTrack] = []
         for (trackID, assets) in Dictionary(grouping: available, by: { $0.descriptor.identity.trackID }) {
             guard libraryScanID == requestID, accountScope == scope, !Task.isCancelled else { return }
             if let track = await metadataReader(trackID, scope)
-                ?? catalog.jobs.first(where: { $0.accountScope == scope && $0.track.id == trackID })?.track {
+                ?? catalog.jobs.first(where: { visibleScopes.contains($0.accountScope) && $0.track.id == trackID })?.track {
                 result.append(.init(track: track, assets: assets))
             }
         }
@@ -1085,11 +1097,11 @@ final class DownloadManager: ObservableObject {
     private func index(_ id: UUID) -> Int? { catalog.jobs.firstIndex { $0.id == id } }
     private func index(token: String) -> Int? { catalog.jobs.firstIndex { $0.token == token } }
     private func publish() {
-        jobs = catalog.jobs.filter { $0.accountScope == accountScope }.sorted { $0.createdAt > $1.createdAt }
+        jobs = catalog.jobs.filter { visibleScopes.contains($0.accountScope) }.sorted { $0.createdAt > $1.createdAt }
         jobsByTrackID = Dictionary(jobs.filter { !$0.owners.isEmpty }.map { ($0.track.id, $0) }, uniquingKeysWith: { first, _ in first })
         pendingJobsByTrackID = Dictionary(jobs.filter { !$0.owners.isEmpty && $0.status != .complete }.map { ($0.track.id, $0) }, uniquingKeysWith: { first, _ in first })
         rebuildDownloadIndex()
-        collections = catalog.collections.filter { $0.accountScope == accountScope }
+        collections = catalog.collections.filter { visibleScopes.contains($0.accountScope) }
     }
     private func rebuildDownloadIndex() {
         offlineTracksByID = Dictionary(offlineTracks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
