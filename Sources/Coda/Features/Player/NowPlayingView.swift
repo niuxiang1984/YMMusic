@@ -855,14 +855,14 @@ struct NowPlayingView: View {
         let next = player.swipeNextTrack
         if previous?.id != next?.id || previous != nil {
             Task { @MainActor in
-                if let previous, let url = previous.album.picUrl?.resizedImageURL(1536) {
-                    let image = await ImageCache.shared.image(for: url) { _ in }
+                if let previous {
+                    let image = await swipeCoverImage(for: previous)
                     if player.swipePreviousTrack?.id == previous.id { swipePrevImage = image }
                 } else {
                     swipePrevImage = nil
                 }
-                if let next, let url = next.album.picUrl?.resizedImageURL(1536) {
-                    let image = await ImageCache.shared.image(for: url) { _ in }
+                if let next {
+                    let image = await swipeCoverImage(for: next)
                     if player.swipeNextTrack?.id == next.id { swipeNextImage = image }
                 } else {
                     swipeNextImage = nil
@@ -871,16 +871,25 @@ struct NowPlayingView: View {
         }
     }
 
+    /// Neighbor/target covers prefer the track's custom cover file,
+    /// matching what the centered disc will show after the swap.
+    private func swipeCoverImage(for track: Track) async -> PlatformImage? {
+        if let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("custom-covers/\(track.id).jpg"),
+           let data = try? Data(contentsOf: url),
+           let image = PlatformImage(data: data) {
+            return image
+        }
+        guard let url = track.album.picUrl?.resizedImageURL(1536) else { return nil }
+        return await ImageCache.shared.image(for: url) { _ in }
+    }
+
     private func preloadSwipeTarget(_ track: Track) {
         guard swipeTarget?.id != track.id else { return }
         swipeTarget = track
         swipeTargetImage = nil
-        guard let url = track.album.picUrl?.resizedImageURL(512) else { return }
         Task { @MainActor in
-            if let coverURL = track.album.picUrl?.resizedImageURL(1536) {
-                _ = await ImageCache.shared.image(for: coverURL) { _ in }
-            }
-            let image = await ImageCache.shared.image(for: url) { _ in }
+            let image = await swipeCoverImage(for: track)
             if swipeTarget?.id == track.id {
                 swipeTargetImage = image
                 if let image {
