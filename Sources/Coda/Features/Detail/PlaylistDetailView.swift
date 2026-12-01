@@ -339,7 +339,7 @@ struct PlaylistDetailView: View {
                         .disabled(playable.isEmpty)
                 }
             if isOwnPlaylist, !isLikedPlaylist, account.provider.supportsPlaylistRename {
-                Button("重命名歌单") {
+                Button("修改歌单名称", role: .destructive) {
                     playlistName = detail.name
                     showRename = true
                 }

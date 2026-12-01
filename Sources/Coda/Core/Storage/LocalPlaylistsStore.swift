@@ -65,6 +65,14 @@ final class LocalPlaylistsStore: ObservableObject {
         save()
     }
 
+    func rename(_ playlistID: UUID, name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let index = playlists.firstIndex(where: { $0.id == playlistID }) else { return }
+        playlists[index].name = trimmed
+        save()
+    }
+
     func remove(_ playlistID: UUID) {
         playlists.removeAll { $0.id == playlistID }
         save()

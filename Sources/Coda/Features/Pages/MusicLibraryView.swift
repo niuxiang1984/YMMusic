@@ -90,14 +90,15 @@ private struct MusicLibraryContent: View {
             LocalImportPickerPresenter.shared.present(folderMode: folder) { urls in
                 guard !urls.isEmpty else { return }
                 if folder {
-                    guard let picked = urls.first else { return }
-                    // Start the security scope while the picker grant is
-                    // fresh; importFolder balances its own nested access.
-                    let scoped = picked.startAccessingSecurityScopedResource()
-                    Task {
-                        let tracks = await LocalImportedMusicStore.shared.importFolder(picked)
-                        if scoped { picked.stopAccessingSecurityScopedResource() }
-                        addImported(tracks, name: picked.lastPathComponent)
+                    for picked in urls {
+                        // Start the security scope while the picker grant is
+                        // fresh; importFolder balances its own nested access.
+                        let scoped = picked.startAccessingSecurityScopedResource()
+                        Task {
+                            let tracks = await LocalImportedMusicStore.shared.importFolder(picked)
+                            if scoped { picked.stopAccessingSecurityScopedResource() }
+                            addImported(tracks, name: picked.lastPathComponent)
+                        }
                     }
                 } else {
                     Task {
@@ -288,6 +289,8 @@ private struct LocalPlaylistDetailView: View {
     let playlistID: UUID
     @ObservedObject private var store = LocalPlaylistsStore.shared
     private let player = PlayerService.shared
+    @State private var showRename = false
+    @State private var renameText = ""
 
     private var playlist: LocalPlaylist? {
         store.playlists.first { $0.id == playlistID }
@@ -368,9 +371,18 @@ private struct LocalPlaylistDetailView: View {
         }
         .background { HomeBackground(colorScheme: .light) }
         .appRootNavigationTitle(playlist?.name ?? "歌单")
+        .alert("修改歌单名称", isPresented: $showRename) {
+            TextField("歌单名称", text: $renameText)
+            Button("保存") { store.rename(playlistID, name: renameText) }
+            Button("取消", role: .cancel) {}
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
+                    Button("修改歌单名称", role: .destructive) {
+                        renameText = playlist?.name ?? ""
+                        showRename = true
+                    }
                     Button("删除歌单", role: .destructive) { store.remove(playlistID) }
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -476,7 +488,10 @@ private final class LocalImportPickerPresenter: NSObject, UIDocumentPickerDelega
         let types: [UTType] = folderMode ? [.folder] : Self.audioTypes
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: !folderMode)
         picker.delegate = self
-        picker.allowsMultipleSelection = !folderMode
+        // Folder mode needs multiple selection too: with single selection
+        // the picker's Open button never delivers a folder, while multiple
+        // selection shows selection circles and a Done button that does.
+        picker.allowsMultipleSelection = true
         picker.shouldShowFileExtensions = true
         guard let root = UIApplication.shared.connectedScenes
             .compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else { return }
