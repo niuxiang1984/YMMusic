@@ -97,14 +97,14 @@ extension View {
             .fixedSize(horizontal: true, vertical: false)
     }
 
-    /// Obvious frosted system panel: a visible material background on
-    /// the navigation bar instead of the fully transparent scroll edge.
+    /// The system navigation-bar panel in its original form: fully
+    /// transparent with no divider while the content is at the top,
+    /// the frosted material fades in only once scrolled.
     @ViewBuilder
     func systemPanelBar() -> some View {
         #if os(iOS)
         self
-            .toolbarBackground(.regularMaterial, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         #else
         self
         #endif
