@@ -35,6 +35,9 @@ struct VinylArtworkView: View {
     /// restarts from upright instead of inheriting the previous
     /// track's angle.
     var spinResetID: Int?
+    /// While buffering the cover stays still; rotation starts only
+    /// once audio is actually playing.
+    var isBuffering: Bool = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -92,7 +95,7 @@ struct VinylArtworkView: View {
             // Neighbors render through the same cover view, paused
             // upright, so the swap to the centered spinning cover is
             // pixel-identical (ring, placeholder, text) with no pop.
-            SpinningCover(image: cover, isPlaying: spinning && isPlaying, size: discSize,
+            SpinningCover(image: cover, isPlaying: spinning && isPlaying && !isBuffering, size: discSize,
                           resetID: spinning ? spinResetID : nil)
             Circle()
                 .fill(Color.black.opacity(0.85))

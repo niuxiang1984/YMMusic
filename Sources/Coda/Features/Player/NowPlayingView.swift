@@ -684,7 +684,7 @@ struct NowPlayingView: View {
                                      duration: player.duration,
                                      motion: swipeMotion,
                                      previousImage: swipePrevImage, nextImage: swipeNextImage,
-                                     spinResetID: player.currentTrack?.id)
+                                     spinResetID: player.currentTrack?.id, isBuffering: player.isBuffering)
                 } else {
                     NowPlayingPortraitArtwork(image: artworkImage, isArtworkPage: expanded, isPlaying: player.isPlaying)
                         .modifier(SwipeMotionOffset(motion: swipeMotion, enabled: expanded))
@@ -1217,7 +1217,7 @@ struct NowPlayingView: View {
                                      discScale: 0.935, verticalOffset: 0, tonearmScale: 0.87, tonearmPivotXOffset: 0.04,
                                      motion: swipeMotion,
                                      previousImage: swipePrevImage, nextImage: swipeNextImage,
-                                     spinResetID: player.currentTrack?.id)
+                                     spinResetID: player.currentTrack?.id, isBuffering: player.isBuffering)
                         .frame(width: coverSize, height: coverSize)
                         .accessibilityIdentifier("landscapePlayerArtwork")
                 } else {
