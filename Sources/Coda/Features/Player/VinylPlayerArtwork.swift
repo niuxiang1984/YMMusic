@@ -31,6 +31,10 @@ struct VinylArtworkView: View {
     /// mid-animation.
     var previousImage: PlatformImage?
     var nextImage: PlatformImage?
+    /// Current track identity: when it changes, the cover's rotation
+    /// restarts from upright instead of inheriting the previous
+    /// track's angle.
+    var spinResetID: Int?
 
     var body: some View {
         GeometryReader { geometry in
@@ -86,7 +90,7 @@ struct VinylArtworkView: View {
                 .scaledToFit()
                 .frame(width: discSize, height: discSize)
             if spinning {
-                SpinningCover(image: cover, isPlaying: isPlaying, size: discSize)
+                SpinningCover(image: cover, isPlaying: isPlaying, size: discSize, resetID: spinResetID)
             } else if let cover {
                 Image(platformImage: cover)
                     .resizable()
@@ -112,16 +116,19 @@ private struct SpinningCover: UIViewRepresentable {
     let image: PlatformImage?
     let isPlaying: Bool
     let size: CGFloat
+    var resetID: Int?
 
     func makeUIView(context: Context) -> SpinningCoverView {
         let view = SpinningCoverView()
         view.setImage(image)
+        view.setResetID(resetID)
         view.setSpinning(isPlaying && !reduceMotion)
         return view
     }
 
     func updateUIView(_ view: SpinningCoverView, context: Context) {
         view.setImage(image)
+        view.setResetID(resetID)
         view.setSpinning(isPlaying && !reduceMotion)
     }
 
@@ -139,6 +146,8 @@ private final class SpinningCoverView: UIView {
     private let bottomTextLabel = UILabel()
     private var hasArtwork = false
     private var placeholderSide: CGFloat = 0
+    private var lastResetID: Int?
+    private var didSetResetID = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -220,6 +229,23 @@ private final class SpinningCoverView: UIView {
             placeholderSide = 0
         }
         setNeedsLayout()
+    }
+
+    /// A new track starts its rotation from upright: drop the spin
+    /// animation so the layer returns to its unrotated state, and the
+    /// next setSpinning starts the phase from zero.
+    func setResetID(_ id: Int?) {
+        guard didSetResetID else {
+            didSetResetID = true
+            lastResetID = id
+            return
+        }
+        guard id != lastResetID else { return }
+        lastResetID = id
+        layer.removeAnimation(forKey: "spin")
+        layer.speed = 0
+        layer.timeOffset = 0
+        layer.beginTime = 0
     }
 
     func setSpinning(_ spinning: Bool) {

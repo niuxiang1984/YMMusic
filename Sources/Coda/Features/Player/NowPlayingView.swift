@@ -683,7 +683,8 @@ struct NowPlayingView: View {
                     VinylArtworkView(image: vinylArtworkImage, isPlaying: player.isPlaying,
                                      duration: player.duration,
                                      motion: swipeMotion,
-                                     previousImage: swipePrevImage, nextImage: swipeNextImage)
+                                     previousImage: swipePrevImage, nextImage: swipeNextImage,
+                                     spinResetID: player.currentTrack?.id)
                 } else {
                     NowPlayingPortraitArtwork(image: artworkImage, isArtworkPage: expanded, isPlaying: player.isPlaying)
                         .modifier(SwipeMotionOffset(motion: swipeMotion, enabled: expanded))
@@ -1212,7 +1213,8 @@ struct NowPlayingView: View {
                                      duration: player.duration,
                                      discScale: 0.935, verticalOffset: 0, tonearmScale: 0.87, tonearmPivotXOffset: 0.04,
                                      motion: swipeMotion,
-                                     previousImage: swipePrevImage, nextImage: swipeNextImage)
+                                     previousImage: swipePrevImage, nextImage: swipeNextImage,
+                                     spinResetID: player.currentTrack?.id)
                         .frame(width: coverSize, height: coverSize)
                         .accessibilityIdentifier("landscapePlayerArtwork")
                 } else {
