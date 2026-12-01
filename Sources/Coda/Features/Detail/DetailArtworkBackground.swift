@@ -149,8 +149,10 @@ struct DetailArtworkBackground: ViewModifier {
                         .clipped()
                     }
                     .ignoresSafeArea().accessibilityHidden(true)
-                } else {
+                } else if enabled {
                     Theme.LikedMusic.background(systemScheme)
+                } else {
+                    Color.clear
                 }
             }
             .preference(key: AppPageBackgroundKey.self,
