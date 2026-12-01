@@ -325,6 +325,12 @@ struct VinylBackgroundView: View {
     @AppStorage("playerBackgroundCustomVersion") private var customVersion = 0
 
     let artwork: PlatformImage?
+    /// Swipe crossfade: the incoming artwork fades in over the current
+    /// one inside this single backdrop, so tint and white mists render
+    /// once (a second stacked backdrop doubled the tint into a dark
+    /// mist flash and doubled the full-screen blur cost).
+    var crossfadeImage: PlatformImage?
+    var crossfadeOpacity: Double = 0
 
     var body: some View {
         ZStack {
@@ -333,6 +339,8 @@ struct VinylBackgroundView: View {
                 backdropImage(custom, blur: 0)
             } else if background != "theme", let artwork {
                 backdropImage(artwork, blur: 72)
+            } else if background != "theme", let crossfadeImage {
+                backdropImage(crossfadeImage, blur: 72)
             } else if artwork == nil {
                 FlowingLightBackground()
             }
@@ -352,6 +360,15 @@ struct VinylBackgroundView: View {
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .blur(radius: blur)
+            }
+            .overlay {
+                if let crossfadeImage, background == "artwork" {
+                    Image(platformImage: crossfadeImage)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .blur(radius: blur)
+                        .opacity(crossfadeOpacity)
+                }
             }
             .overlay { ZStack { tintOverlay; WhiteFlowingLight() } }
             .clipped()

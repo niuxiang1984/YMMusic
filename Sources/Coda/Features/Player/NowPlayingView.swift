@@ -241,18 +241,12 @@ struct NowPlayingView: View {
         ZStack {
             baseBackdrop
             #if os(iOS)
-            if let swipeTargetImage, playerStyle != "vinyl" || playerBackgroundMode == "artwork" {
-                Group {
-                    if playerStyle == "vinyl" {
-                        VinylBackgroundView(artwork: swipeTargetImage)
-                    } else {
-                        NowPlayingFluidBackground(artwork: swipeTargetImage,
-                                                  artworkKey: swipeTarget?.album.picUrl,
-                                                  colors: swipeTargetColors, playing: player.isPlaying)
-                            .environment(\.colorScheme, backgroundColorScheme)
-                    }
-                }
-                .opacity(swipeBackdropOpacity)
+            if playerStyle != "vinyl", let swipeTargetImage {
+                NowPlayingFluidBackground(artwork: swipeTargetImage,
+                                          artworkKey: swipeTarget?.album.picUrl,
+                                          colors: swipeTargetColors, playing: player.isPlaying)
+                    .environment(\.colorScheme, backgroundColorScheme)
+                    .opacity(swipeBackdropOpacity)
             }
             #endif
         }
@@ -262,7 +256,9 @@ struct NowPlayingView: View {
     private var baseBackdrop: some View {
         #if os(iOS)
         if playerStyle == "vinyl" {
-            VinylBackgroundView(artwork: artworkImage)
+            VinylBackgroundView(artwork: artworkImage,
+                                crossfadeImage: playerBackgroundMode == "artwork" ? swipeTargetImage : nil,
+                                crossfadeOpacity: swipeBackdropOpacity)
         } else {
             NowPlayingFluidBackground(artwork: artworkImage, artworkKey: player.currentTrack?.album.picUrl,
                                       colors: colors, playing: player.isPlaying)
@@ -297,7 +293,12 @@ struct NowPlayingView: View {
     private func applyArtwork(_ image: PlatformImage, for url: URL, cacheKey: String) {
         guard !Task.isCancelled, currentArtworkURL == url else { return }
         loadedArtwork.finish(image, for: url)
-        loadedArtworkColors = ArtworkPalette.extract(from: image, cacheKey: cacheKey)
+        Task.detached(priority: .userInitiated) {
+            let colors = ArtworkPalette.extract(from: image, cacheKey: cacheKey)
+            await MainActor.run {
+                if currentArtworkURL == url { loadedArtworkColors = colors }
+            }
+        }
     }
     #endif
 
@@ -790,8 +791,11 @@ struct NowPlayingView: View {
         guard swipeTarget?.id != track.id else { return }
         swipeTarget = track
         swipeTargetImage = nil
-        guard let url = track.album.picUrl?.resizedImageURL(1536) else { return }
+        guard let url = track.album.picUrl?.resizedImageURL(512) else { return }
         Task { @MainActor in
+            if let coverURL = track.album.picUrl?.resizedImageURL(1536) {
+                _ = await ImageCache.shared.image(for: coverURL) { _ in }
+            }
             let image = await ImageCache.shared.image(for: url) { _ in }
             if swipeTarget?.id == track.id {
                 swipeTargetImage = image
