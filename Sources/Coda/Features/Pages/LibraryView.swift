@@ -59,6 +59,13 @@ struct LibraryView: View {
             }
         }
         .toolbar {
+            #if os(iOS)
+            if isPhone {
+                ToolbarItem(placement: .topBarTrailing) {
+                    profileToolbarAvatar
+                }
+            }
+            #endif
             if showsSettingsButton {
                 ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -107,6 +114,17 @@ struct LibraryView: View {
         }
     }
 
+    private var profileToolbarAvatar: some View {
+        CachedAsyncImage(url: account.profile?.avatarUrl?.resizedImageURL(160), animated: false) {
+            Image(systemName: "person.crop.circle.fill")
+                .resizable()
+                .foregroundStyle(.secondary)
+        }
+        .frame(width: 40, height: 40)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
+    }
+
     private var phonePage: some View {
         ProfileDetailPage() {
             if account.provider.supports(.accountSync) { SyncedLoginButtons() }
@@ -117,7 +135,7 @@ struct LibraryView: View {
                     subtitle: profileSubtitle,
                     avatarURL: nil,
                     metadataText: profileMetadata,
-                    circularArtwork: true, showsAvatar: false
+                    circularArtwork: true, showsAvatar: false, showsArtwork: false
                 ) {
                     profileActions
                 }
@@ -125,7 +143,7 @@ struct LibraryView: View {
                 PlaylistDetailHero(artworkURL: nil, title: String(localized: "我的"),
                                         subtitle: String(localized: "登录\(account.provider.name)"), avatarURL: nil,
                                         metadataText: String(localized: "同步我喜欢的音乐、歌单与收藏"),
-                                        circularArtwork: true, showsAvatar: false) {
+                                        circularArtwork: true, showsAvatar: false, showsArtwork: false) {
                     VStack(spacing: 16) {
                         Button("登录\(account.provider.name)") { showLogin = true }
                         profileActions
