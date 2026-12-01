@@ -106,7 +106,10 @@ private struct AppNavigationBarBackground: ViewModifier {
         titleTracking(content)
             #if os(iOS)
             .toolbarRole(.navigationStack)
-            .toolbar(phoneLayout.isEnabled ? .visible : .hidden, for: .navigationBar)
+            // Automatic (not forced visible) so root tabs that hide their
+            // empty navigation bar actually collapse it; pages that set a
+            // title or toolbar items still show the bar by default.
+            .toolbar(phoneLayout.isEnabled ? .automatic : .hidden, for: .navigationBar)
             .modifier(PhoneNavigationGlass(backgroundColor: pageBackground))
             #else
             // MainWindowConfigurator controls NSToolbar visibility. Hiding the
