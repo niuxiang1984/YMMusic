@@ -1146,15 +1146,7 @@ private struct SettingsTabView: View {
 
     var body: some View {
         SettingsView()
-            .panelLargeTitle(String(localized: "设置"), leading: true)
-            .toolbar {
-                if #available(iOS 26.0, *) {
-                    ToolbarItem(placement: .primaryAction) { avatarLink }
-                        .sharedBackgroundVisibility(.hidden)
-                } else {
-                    ToolbarItem(placement: .primaryAction) { avatarLink }
-                }
-            }
+            .panelLargeTitle(String(localized: "设置"))
     }
 
     private var avatarLink: some View {
