@@ -953,12 +953,11 @@ public struct IOSMainWindow: View {
     }
 
     private func openPlayerDestination(_ destination: Destination) {
-        guard player.showNowPlaying else {
-            openDestination(destination)
-            return
-        }
-        pendingPlayerDestination = { openDestination(destination) }
-        player.showNowPlaying = false
+        // Push immediately instead of waiting for the player cover to
+        // finish dismissing: the destination loads underneath while
+        // the cover animates away, so tapping through to an album or
+        // artist page no longer stacks dismiss + push + load serially.
+        openDestination(destination)
     }
 
     private func finishPlayerDismissal() {
