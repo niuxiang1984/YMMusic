@@ -70,6 +70,8 @@ struct NowPlayingView: View {
     @State private var portraitPreparedLyricsTrackID: Int?
     @State private var portraitArtworkPageFrame: CGRect = .zero
     @State private var portraitControlsCollapsed = false
+    @State private var swipeTrackOffset: CGFloat = 0
+    @State private var swipeTrackAnimating = false
     @State private var portraitControlsHeight: CGFloat = 320
     @State private var portraitControlsActivityGeneration = 0
     @State private var portraitControlsInteractionActive = false
@@ -494,8 +496,8 @@ struct NowPlayingView: View {
 
             portraitArtworkContent(width: width)
                 .simultaneousGesture(swipeUpToNextGesture)
-                .offset(y: showsArtwork || reducePlayerMotion ? 0 : -300)
-                .opacity(showsArtwork ? 1 : 0)
+                .offset(y: (showsArtwork || reducePlayerMotion ? 0 : -300) + swipeTrackOffset)
+                .opacity(showsArtwork ? swipeTrackOpacity : 0)
                 .allowsHitTesting(showsArtwork)
                 .accessibilityHidden(!showsArtwork)
                 .animation(reducePlayerMotion ? nil : PortraitPageMotion.smooth(
@@ -660,15 +662,47 @@ struct NowPlayingView: View {
         }
     }
 
-    /// Swipe up on the artwork switches to the next track.
+    /// Swipe up on the artwork switches to the next track: the artwork
+    /// follows the finger, slides out upward past the threshold, and the
+    /// next track's artwork springs in from below. Short swipes spring back.
     private var swipeUpToNextGesture: some Gesture {
         DragGesture(minimumDistance: 24)
+            .onChanged { value in
+                guard !swipeTrackAnimating, !reducePlayerMotion else { return }
+                let translation = value.translation
+                guard translation.height < 0,
+                      abs(translation.width) < -translation.height else { return }
+                swipeTrackOffset = translation.height * 0.6
+            }
             .onEnded { value in
                 let translation = value.translation
                 guard translation.height < -70,
-                      abs(translation.width) < -translation.height else { return }
-                player.next()
+                      abs(translation.width) < -translation.height else {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                        swipeTrackOffset = 0
+                    }
+                    return
+                }
+                guard !reducePlayerMotion else {
+                    swipeTrackOffset = 0
+                    player.next()
+                    return
+                }
+                swipeTrackAnimating = true
+                withAnimation(.easeOut(duration: 0.18)) { swipeTrackOffset = -180 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                    player.next()
+                    swipeTrackOffset = 180
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                        swipeTrackOffset = 0
+                    }
+                    swipeTrackAnimating = false
+                }
             }
+    }
+
+    private var swipeTrackOpacity: Double {
+        1 - min(0.35, abs(swipeTrackOffset) / 500)
     }
 
     @ViewBuilder
@@ -1020,6 +1054,8 @@ struct NowPlayingView: View {
                 }
             }
             .frame(width: leftWidth, height: contentHeight)
+            .offset(y: swipeTrackOffset)
+            .opacity(swipeTrackOpacity)
             .simultaneousGesture(swipeUpToNextGesture)
 
             Group {
