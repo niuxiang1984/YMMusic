@@ -524,7 +524,7 @@ struct NowPlayingView: View {
             .accessibilityHidden(showsArtwork)
 
             portraitArtworkContent(width: width)
-                .simultaneousGesture(swipeTrackGesture)
+                .highPriorityGesture(swipeTrackGesture)
                 .offset(y: showsArtwork || reducePlayerMotion ? 0 : -300)
                 .opacity(showsArtwork ? 1 : 0)
                 .allowsHitTesting(showsArtwork)
@@ -780,11 +780,7 @@ struct NowPlayingView: View {
     }
 
     private func swipePeekTrack(next: Bool) -> Track? {
-        if next { return player.upcomingTracks.first }
-        guard player.currentIndex > 0 else {
-            return player.repeatMode == .all ? player.activeQueue.last : nil
-        }
-        return player.activeQueue[player.currentIndex - 1]
+        next ? player.swipeNextTrack : player.swipePreviousTrack
     }
 
     private func preloadSwipeTarget(_ track: Track) {
@@ -1161,7 +1157,7 @@ struct NowPlayingView: View {
                 }
             }
             .frame(width: leftWidth, height: contentHeight)
-            .simultaneousGesture(swipeTrackGesture)
+            .highPriorityGesture(swipeTrackGesture)
 
             Group {
                 if isVinyl, iPadPanel == .lyrics, playlistTrack == nil {
