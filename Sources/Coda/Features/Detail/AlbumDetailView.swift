@@ -232,6 +232,10 @@ struct AlbumDetailView: View {
                 ScenePreservingScrollView {
                     Text(album.description ?? "").padding(Theme.Spacing.phonePage)
                 }
+                #if os(iOS)
+                .scrollContentBackground(.hidden)
+                .background { HomeBackground(colorScheme: colorScheme) }
+                #endif
                 .navigationTitle("专辑简介")
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
