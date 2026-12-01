@@ -314,11 +314,15 @@ private struct WhiteFlowingLight: View {
     }
 
     private func mist(t: Double, size: CGSize, speed: Double, phase: Double, opacity: Double) -> some View {
+        // Radial gradient, not a blurred circle: a live blur here
+        // re-rendered thirty times a second under the swipe animation.
+        // Short side, so the mists keep their portrait size in landscape.
+        let diameter = min(size.width, size.height) * 1.1
         Circle()
-            .fill(Color.white.opacity(opacity))
-            // Short side, so the mists keep their portrait size in landscape.
-            .frame(width: min(size.width, size.height) * 1.1, height: min(size.width, size.height) * 1.1)
-            .blur(radius: 80)
+            .fill(RadialGradient(
+                colors: [Color.white.opacity(opacity), Color.white.opacity(0)],
+                center: .center, startRadius: 0, endRadius: diameter * 0.62))
+            .frame(width: diameter, height: diameter)
             .position(
                 x: size.width * (0.5 + 0.38 * sin(t * speed + phase)),
                 y: size.height * (0.5 + 0.38 * cos(t * speed * 0.83 + phase))
