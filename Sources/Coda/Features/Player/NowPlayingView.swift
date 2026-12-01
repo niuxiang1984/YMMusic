@@ -72,6 +72,7 @@ struct NowPlayingView: View {
     @State private var portraitControlsCollapsed = false
     @State private var swipeTrackOffset: CGFloat = 0
     @State private var swipeTrackAnimating = false
+    @State private var suppressArtworkAlbumTap = false
     @State private var portraitControlsHeight: CGFloat = 320
     @State private var portraitControlsActivityGeneration = 0
     @State private var portraitControlsInteractionActive = false
@@ -672,9 +673,15 @@ struct NowPlayingView: View {
                 let translation = value.translation
                 guard translation.height < 0,
                       abs(translation.width) < -translation.height else { return }
+                // An upward drag is a track swipe, never an album tap: the
+                // transparent artwork button would otherwise fire on touch-up.
+                suppressArtworkAlbumTap = true
                 swipeTrackOffset = translation.height * 0.6
             }
             .onEnded { value in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    suppressArtworkAlbumTap = false
+                }
                 let translation = value.translation
                 guard translation.height < -70,
                       abs(translation.width) < -translation.height else {
@@ -709,6 +716,10 @@ struct NowPlayingView: View {
     private func portraitArtworkLink(size: CGFloat, expanded: Bool) -> some View {
         if let album = player.currentTrack?.album, album.id != 0 {
             Button {
+                guard !suppressArtworkAlbumTap else {
+                    suppressArtworkAlbumTap = false
+                    return
+                }
                 openTrackDestination(.album(album.id))
             } label: {
                 Color.clear
