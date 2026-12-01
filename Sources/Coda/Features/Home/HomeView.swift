@@ -389,6 +389,18 @@ private struct StandardHomeView: View {
             await shelves
             await covers
         }
+        #if os(iOS)
+        .safeAreaInset(edge: .top) {
+            HomePlatformSelector {
+                Task {
+                    async let reload: Void = model.reload(loggedIn: account.isLoggedIn)
+                    async let discoveryLoad: Void = discovery.load(loggedIn: account.isLoggedIn, force: true)
+                    _ = await (reload, discoveryLoad)
+                }
+            }
+            .padding(.vertical, 6)
+        }
+        #endif
         .safeAreaInset(edge: .top) {
             PanelRefreshFailure(message: model.refreshError) { Task { await model.reload(loggedIn: account.isLoggedIn) } }
         }
@@ -493,15 +505,6 @@ private struct StandardHomeView: View {
 
     private var loadedBody: some View {
         LazyVStack(alignment: .leading, spacing: HomeLayout.sectionSpacing) {
-            #if os(iOS)
-            HomePlatformSelector {
-                Task {
-                    async let reload: Void = model.reload(loggedIn: account.isLoggedIn)
-                    async let discoveryLoad: Void = discovery.load(loggedIn: account.isLoggedIn, force: true)
-                    _ = await (reload, discoveryLoad)
-                }
-            }
-            #endif
             #if os(iOS)
             HomeDiscoverySections(model: discovery, songRows: false,
                                   onlySlot: account.provider == .bodian ? .treasurePlaylists : .playlists)

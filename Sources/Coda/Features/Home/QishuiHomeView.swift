@@ -27,15 +27,6 @@ struct QishuiHomeView: View {
         ScenePreservingScrollView {
             LazyVStack(alignment: .leading, spacing: HomeLayout.sectionSpacing) {
                 #if os(iOS)
-                HomePlatformSelector {
-                    Task {
-                        async let chartsLoad: Void = charts.load(loggedIn: account.isLoggedIn, force: true)
-                        async let discoveryLoad: Void = discovery.load(loggedIn: account.isLoggedIn, force: true)
-                        _ = await (chartsLoad, discoveryLoad)
-                    }
-                }
-                #endif
-                #if os(iOS)
                 HomeDiscoverySections(model: discovery, songRows: false)
                 HomeToplistsSection(model: charts, contentInset: layout.contentInset)
                 listeningModes
@@ -49,8 +40,21 @@ struct QishuiHomeView: View {
             .pageHeaderTopPadding(layout.contentInset)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        #if os(iOS)
+        .safeAreaInset(edge: .top) {
+            HomePlatformSelector {
+                Task {
+                    async let chartsLoad: Void = charts.load(loggedIn: account.isLoggedIn, force: true)
+                    async let discoveryLoad: Void = discovery.load(loggedIn: account.isLoggedIn, force: true)
+                    _ = await (chartsLoad, discoveryLoad)
+                }
+            }
+            .padding(.vertical, 6)
+        }
+        #endif
         .background { HomeBackground(colorScheme: colorScheme) }
         .appRootNavigationTitle(homeTitle)
+        .rootNavigationBarHiddenOnPhone(true)
         #if os(macOS)
         .task {
             let icons = await ListeningModeIcons.thumbnails.value
