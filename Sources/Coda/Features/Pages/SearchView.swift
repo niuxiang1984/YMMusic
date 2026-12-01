@@ -830,6 +830,7 @@ private struct SearchRootTitle: ViewModifier {
             content
                 .navigationTitle(String(localized: "搜索"))
                 .navigationBarTitleDisplayMode(.inline)
+                .systemPanelBar()
         } else {
             content.appRootNavigationTitle(title)
         }

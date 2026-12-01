@@ -56,6 +56,19 @@ extension View {
         font(.system(size: 28, weight: .bold))
     }
 
+    /// Obvious frosted system panel: a visible material background on
+    /// the navigation bar instead of the fully transparent scroll edge.
+    @ViewBuilder
+    func systemPanelBar() -> some View {
+        #if os(iOS)
+        self
+            .toolbarBackground(.regularMaterial, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+        #else
+        self
+        #endif
+    }
+
     /// Root tabs whose first row sits at toolbar height hide the empty
     /// navigation bar on iPhone instead of leaving a blank band above it.
     @ViewBuilder

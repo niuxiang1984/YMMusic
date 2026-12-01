@@ -1146,7 +1146,9 @@ private struct SettingsTabView: View {
 
     var body: some View {
         SettingsView()
-            .appRootNavigationTitle(String(localized: "设置"))
+            .navigationTitle(String(localized: "设置"))
+            .navigationBarTitleDisplayMode(.inline)
+            .systemPanelBar()
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     NavigationLink {

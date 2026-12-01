@@ -435,6 +435,7 @@ private struct StandardHomeView: View {
         .loadingCrossfade(model.loadingModules)
         .background { HomeBackground(colorScheme: colorScheme) }
         .appRootNavigationTitle(homeTitle)
+        .systemPanelBar()
         .task(id: likedCoverContext) {
             await loadLikedCovers(context: likedCoverContext)
         }

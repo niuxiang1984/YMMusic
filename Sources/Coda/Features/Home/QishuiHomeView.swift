@@ -62,6 +62,7 @@ struct QishuiHomeView: View {
         #endif
         .background { HomeBackground(colorScheme: colorScheme) }
         .appRootNavigationTitle(homeTitle)
+        .systemPanelBar()
         #if os(macOS)
         .task {
             let icons = await ListeningModeIcons.thumbnails.value

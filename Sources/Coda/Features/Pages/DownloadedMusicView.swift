@@ -87,14 +87,17 @@ struct DownloadedMusicView: View {
         .loadingCrossfade(!downloads.isReady && downloads.errorMessage == nil)
         // Same dark/light main background as the other tabs.
         .background { HomeBackground(colorScheme: colorScheme) }
-        .musicLibraryNavigationTitle(collection?.name ?? (isTabRoot ? String(localized: "我的音乐") : String(localized: "已下载")), enabled: trackLayout.usesPanel)
         #if os(iOS)
+        .navigationTitle(collection?.name ?? (isTabRoot ? String(localized: "我的音乐") : String(localized: "已下载")))
+        .navigationBarTitleDisplayMode(.inline)
+        .systemPanelBar()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 downloadQueueButton
             }
         }
-        .navigationBarTitleDisplayMode(isTabRoot ? .large : (trackLayout.usesPanel || collectionID != nil ? .inline : .large))
+        #else
+        .musicLibraryNavigationTitle(collection?.name ?? String(localized: "已下载"), enabled: trackLayout.usesPanel)
         #endif
         .panelRefresh(key: "downloads") { force in
             await downloads.start()
