@@ -217,11 +217,11 @@ struct DestinationsModifier: ViewModifier {
             ShortcutSettingsView()
         #endif
         case .playlist(let id):
-            PlaylistDetailView(playlistID: id, isLikedList: id == account.likedSongsPlaylist?.id)
+            PlaylistDetailView(playlistID: id, isLikedList: id == account.likedSongsPlaylist?.id, usesFlowingBackground: true)
         case .chartPlaylist(let id):
             PlaylistDetailView(playlistID: id, usesFlowingBackground: true)
         case .radarPlaylist(let id):
-            PlaylistDetailView(playlistID: id, recommendationContext: .radar)
+            PlaylistDetailView(playlistID: id, usesFlowingBackground: true, recommendationContext: .radar)
         case .album(let id):
             AlbumDetailView(albumID: id)
         case .artist(let id):
