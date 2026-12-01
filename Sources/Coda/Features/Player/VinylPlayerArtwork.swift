@@ -41,16 +41,14 @@ struct VinylArtworkView: View {
                 // (a live blur re-renders every frame while sliding),
                 // kept as dark as the original blurred ellipse.
                 ZStack {
-                    Ellipse()
-                        .fill(RadialGradient(
-                            colors: [Color.black.opacity(0.8), Color.black.opacity(0.28), Color.black.opacity(0)],
-                            center: .center, startRadius: discSize * 0.30, endRadius: discSize * 0.50))
-                        .frame(width: discSize, height: discSize)
-                        .offset(y: discSize * 0.04)
+                    // The shadow is baked into the disc asset (canvas
+                    // 1152 around the 976 disc, center unchanged), so
+                    // disc and shadow slide as one image layer and the
+                    // center hole stays aligned with the cover.
                     Image("VinylDisc")
                         .resizable()
                         .scaledToFit()
-                        .frame(width: discSize, height: discSize)
+                        .frame(width: discSize * 1152 / 976, height: discSize * 1152 / 976)
                     SpinningCover(image: image, isPlaying: isPlaying, size: discSize)
                     Circle()
                         .fill(Color.black.opacity(0.85))
