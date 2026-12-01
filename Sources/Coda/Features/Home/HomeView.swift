@@ -261,9 +261,9 @@ struct HomePlatformMenuButton: View {
                 Image(logoName(account.provider))
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 32, height: 32)
+                    .frame(width: 36, height: 36)
                     .clipShape(Circle())
-                    .frame(width: 40, height: 40)
+                    .frame(width: 44, height: 44)
                     .compatGlass(interactive: true, in: Circle())
                     .contentShape(Circle())
                 Text(shortName(account.provider))
@@ -400,9 +400,9 @@ struct HomeAvatarLink: View {
                         .resizable().scaledToFit()
                 }
             }
-            .frame(width: 36, height: 36)
-            .clipShape(Circle())
             .frame(width: 40, height: 40)
+            .clipShape(Circle())
+            .frame(width: 44, height: 44)
             .compatGlass(interactive: true, in: Circle())
             .contentShape(Circle())
         }

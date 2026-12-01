@@ -70,12 +70,11 @@ struct NowPlayingView: View {
     @State private var portraitPreparedLyricsTrackID: Int?
     @State private var portraitArtworkPageFrame: CGRect = .zero
     @State private var portraitControlsCollapsed = false
-    @State private var swipeOffsetX: CGFloat = 0
+    @StateObject private var swipeMotion = SwipeMotionState()
     @State private var swipeTrackAnimating = false
     @State private var swipeTarget: Track?
     @State private var swipeTargetImage: PlatformImage?
     @State private var swipeTargetColors: ArtworkColors = .fallback
-    @State private var swipeBackdropOpacity: Double = 0
     @AppStorage("playerBackground") private var playerBackgroundMode = "artwork"
     @State private var suppressArtworkAlbumTap = false
     @State private var portraitControlsHeight: CGFloat = 320
@@ -246,7 +245,7 @@ struct NowPlayingView: View {
                                           artworkKey: swipeTarget?.album.picUrl,
                                           colors: swipeTargetColors, playing: player.isPlaying)
                     .environment(\.colorScheme, backgroundColorScheme)
-                    .opacity(swipeBackdropOpacity)
+                    .modifier(SwipeMotionOpacity(motion: swipeMotion))
             }
             #endif
         }
@@ -256,9 +255,9 @@ struct NowPlayingView: View {
     private var baseBackdrop: some View {
         #if os(iOS)
         if playerStyle == "vinyl" {
-            VinylBackgroundView(artwork: artworkImage,
-                                crossfadeImage: playerBackgroundMode == "artwork" ? swipeTargetImage : nil,
-                                crossfadeOpacity: swipeBackdropOpacity)
+            VinylSwipeBackdrop(artwork: artworkImage,
+                               crossfadeImage: playerBackgroundMode == "artwork" ? swipeTargetImage : nil,
+                               motion: swipeMotion)
         } else {
             NowPlayingFluidBackground(artwork: artworkImage, artworkKey: player.currentTrack?.album.picUrl,
                                       colors: colors, playing: player.isPlaying)
@@ -677,10 +676,10 @@ struct NowPlayingView: View {
                 if playerStyle == "vinyl", expanded {
                     VinylArtworkView(image: artworkImage, isPlaying: player.isPlaying,
                                      duration: player.duration,
-                                     discOffsetX: swipeOffsetX)
+                                     motion: swipeMotion)
                 } else {
                     NowPlayingPortraitArtwork(image: artworkImage, isArtworkPage: expanded, isPlaying: player.isPlaying)
-                        .offset(x: expanded ? swipeOffsetX : 0)
+                        .modifier(SwipeMotionOffset(motion: swipeMotion, enabled: expanded))
                 }
             }
                 .frame(width: displayedFrame.width, height: displayedFrame.height)
@@ -709,13 +708,13 @@ struct NowPlayingView: View {
                 let target = swipePeekTrack(next: translation.width < 0)
                 if let target {
                     preloadSwipeTarget(target)
-                    swipeOffsetX = translation.width
-                    swipeBackdropOpacity = min(1, abs(translation.width) / 120)
+                    swipeMotion.offsetX = translation.width
+                    swipeMotion.backdropOpacity = min(1, abs(translation.width) / 120)
                 } else {
                     swipeTarget = nil
                     swipeTargetImage = nil
-                    swipeBackdropOpacity = 0
-                    swipeOffsetX = translation.width * 0.25
+                    swipeMotion.backdropOpacity = 0
+                    swipeMotion.offsetX = translation.width * 0.25
                 }
             }
             .onEnded { value in
@@ -729,8 +728,8 @@ struct NowPlayingView: View {
                     && (abs(translation.width) > 70 || abs(predicted.width) > 160)
                 guard committed, let target = swipePeekTrack(next: translation.width < 0) else {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                        swipeOffsetX = 0
-                        swipeBackdropOpacity = 0
+                        swipeMotion.offsetX = 0
+                        swipeMotion.backdropOpacity = 0
                     }
                     swipeTarget = nil
                     swipeTargetImage = nil
@@ -738,8 +737,8 @@ struct NowPlayingView: View {
                 }
                 let goNext = translation.width < 0
                 guard !reducePlayerMotion else {
-                    swipeOffsetX = 0
-                    swipeBackdropOpacity = 0
+                    swipeMotion.offsetX = 0
+                    swipeMotion.backdropOpacity = 0
                     swipeTarget = nil
                     swipeTargetImage = nil
                     if goNext { player.swipeToNext() } else { player.swipeToPrevious() }
@@ -749,14 +748,19 @@ struct NowPlayingView: View {
                 preloadSwipeTarget(target)
                 let exitX: CGFloat = goNext ? -520 : 520
                 withAnimation(.easeOut(duration: 0.22)) {
-                    swipeOffsetX = exitX
-                    swipeBackdropOpacity = 1
+                    swipeMotion.offsetX = exitX
+                    swipeMotion.backdropOpacity = 1
                 }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
                     if goNext { player.swipeToNext() } else { player.swipeToPrevious() }
-                    swipeOffsetX = -exitX
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
-                        swipeOffsetX = 0
+                    swipeMotion.offsetX = -exitX
+                    // Let the track change's synchronous work (engine
+                    // reset, metadata, state save) finish before the
+                    // entry spring starts, or it hitches mid-flight.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+                        withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
+                            swipeMotion.offsetX = 0
+                        }
                     }
                     Task { @MainActor in
                         // Keep the overlay until the real backdrop has loaded
@@ -768,7 +772,7 @@ struct NowPlayingView: View {
                         }
                         try? await Task.sleep(nanoseconds: 450_000_000)
                         withAnimation(.easeOut(duration: 0.25)) {
-                            swipeBackdropOpacity = 0
+                            swipeMotion.backdropOpacity = 0
                         }
                         try? await Task.sleep(nanoseconds: 250_000_000)
                         swipeTarget = nil
@@ -1140,12 +1144,12 @@ struct NowPlayingView: View {
                     VinylArtworkView(image: artworkImage, isPlaying: player.isPlaying,
                                      duration: player.duration,
                                      discScale: 0.935, verticalOffset: 0, tonearmScale: 0.87, tonearmPivotXOffset: 0.04,
-                                     discOffsetX: swipeOffsetX)
+                                     motion: swipeMotion)
                         .frame(width: coverSize, height: coverSize)
                         .accessibilityIdentifier("landscapePlayerArtwork")
                 } else {
                     artworkView(size: coverSize)
-                        .offset(x: swipeOffsetX)
+                        .modifier(SwipeMotionOffset(motion: swipeMotion, enabled: true))
                         .accessibilityIdentifier("landscapePlayerArtwork")
                     Spacer(minLength: metadataSpacing)
                     NowPlayingTrackInfoRow(onOpenDestination: openTrackDestination,
@@ -2916,6 +2920,45 @@ private struct DesktopPlayerHandle: View {
             .accessibilityHint("向下拖动或点按以收起")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { close() }
+    }
+}
+#endif
+
+/// Swipe motion lives outside the player page's state: writing these
+/// published values re-renders only the disc, cover and backdrop that
+/// observe them, not the whole NowPlayingView on every drag frame.
+final class SwipeMotionState: ObservableObject {
+    @Published var offsetX: CGFloat = 0
+    @Published var backdropOpacity: Double = 0
+}
+
+private struct SwipeMotionOffset: ViewModifier {
+    @ObservedObject var motion: SwipeMotionState
+    var enabled: Bool
+
+    func body(content: Content) -> some View {
+        content.offset(x: enabled ? motion.offsetX : 0)
+    }
+}
+
+private struct SwipeMotionOpacity: ViewModifier {
+    @ObservedObject var motion: SwipeMotionState
+
+    func body(content: Content) -> some View {
+        content.opacity(motion.backdropOpacity)
+    }
+}
+
+#if os(iOS)
+private struct VinylSwipeBackdrop: View {
+    let artwork: PlatformImage?
+    let crossfadeImage: PlatformImage?
+    @ObservedObject var motion: SwipeMotionState
+
+    var body: some View {
+        VinylBackgroundView(artwork: artwork,
+                            crossfadeImage: crossfadeImage,
+                            crossfadeOpacity: motion.backdropOpacity)
     }
 }
 #endif

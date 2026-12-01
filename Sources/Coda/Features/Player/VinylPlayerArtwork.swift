@@ -21,8 +21,10 @@ struct VinylArtworkView: View {
     /// Tonearm pivot shift right, as a fraction of the shorter side.
     var tonearmPivotXOffset: CGFloat = 0
     /// Horizontal slide for track-change swipes: the disc, cover and
-    /// shadow move together while the tonearm stays put.
-    var discOffsetX: CGFloat = 0
+    /// shadow move together while the tonearm stays put. Observed
+    /// directly so a swipe re-renders only this artwork, never the
+    /// whole player page.
+    @ObservedObject var motion: SwipeMotionState
 
     var body: some View {
         GeometryReader { geometry in
@@ -33,29 +35,31 @@ struct VinylArtworkView: View {
             let center = CGPoint(x: geometry.size.width / 2,
                                  y: geometry.size.height / 2 + size * verticalOffset)
             ZStack {
-                // Soft shadow as a radial gradient: a live blur here
-                // re-renders every frame while the disc slides.
-                Ellipse()
-                    .fill(RadialGradient(
-                        colors: [Color.black.opacity(0.55), Color.black.opacity(0)],
-                        center: .center, startRadius: discSize * 0.30, endRadius: discSize * 0.52))
-                    .frame(width: discSize * 1.04, height: discSize * 1.04)
-                    .position(x: center.x + discOffsetX, y: center.y + discSize * 0.04)
-                Image("VinylDisc")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: discSize, height: discSize)
-                    .position(x: center.x + discOffsetX, y: center.y)
-                // The spinning cover and the tonearm are separate views so
-                // their per-frame and per-tick updates never re-render the
-                // static disc and shadow layers.
-                SpinningCover(image: image, isPlaying: isPlaying, size: discSize)
-                    .position(x: center.x + discOffsetX, y: center.y)
-                Circle()
-                    .fill(Color.black.opacity(0.85))
-                    .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
-                    .frame(width: discSize * 0.045, height: discSize * 0.045)
-                    .position(x: center.x + discOffsetX, y: center.y)
+                // The disc group slides by transform only: repositioning
+                // every layer each frame re-laid out the spinning cover
+                // and read as a hitch. The shadow is a radial gradient
+                // (a live blur re-renders every frame while sliding),
+                // kept as dark as the original blurred ellipse.
+                ZStack {
+                    Ellipse()
+                        .fill(RadialGradient(
+                            colors: [Color.black.opacity(0.8), Color.black.opacity(0.28), Color.black.opacity(0)],
+                            center: .center, startRadius: discSize * 0.30, endRadius: discSize * 0.50))
+                        .frame(width: discSize, height: discSize)
+                        .offset(y: discSize * 0.04)
+                    Image("VinylDisc")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: discSize, height: discSize)
+                    SpinningCover(image: image, isPlaying: isPlaying, size: discSize)
+                    Circle()
+                        .fill(Color.black.opacity(0.85))
+                        .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
+                        .frame(width: discSize * 0.045, height: discSize * 0.045)
+                }
+                .frame(width: discSize, height: discSize)
+                .position(x: center.x, y: center.y)
+                .offset(x: motion.offsetX)
                 TonearmView(isPlaying: isPlaying, duration: duration,
                             size: size * tonearmScale, discSize: discSize,
                             center: center,
@@ -170,10 +174,15 @@ private final class SpinningCoverView: UIView {
     }
 
     func setImage(_ image: UIImage?) {
+        // updateUIView runs on every parent re-render (each swipe
+        // frame); reassigning the same image and forcing layout there
+        // recomputed every layer path per frame.
         if let image {
+            guard !hasArtwork || imageView.image !== image else { return }
             hasArtwork = true
             imageView.image = image
         } else {
+            guard hasArtwork else { return }
             hasArtwork = false
             placeholderSide = 0
         }

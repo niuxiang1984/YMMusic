@@ -97,17 +97,13 @@ extension View {
             .fixedSize(horizontal: true, vertical: false)
     }
 
-    /// The system navigation-bar panel in its original form: fully
-    /// transparent with no divider while the content is at the top,
-    /// the frosted material fades in only once scrolled.
+    /// The system navigation-bar panel exactly as pushed pages (like
+    /// 我的) get it: no custom toolbar material. The system owns the
+    /// transparent scroll edge and the frosted material that fades in
+    /// once content scrolls under the bar.
     @ViewBuilder
     func systemPanelBar() -> some View {
-        #if os(iOS)
         self
-            .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
-        #else
-        self
-        #endif
     }
 
     /// Root tabs whose first row sits at toolbar height hide the empty
