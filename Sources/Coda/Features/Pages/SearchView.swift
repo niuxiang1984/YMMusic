@@ -827,10 +827,7 @@ private struct SearchRootTitle: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if isTabRoot {
-            content
-                .navigationTitle(String(localized: "搜索"))
-                .navigationBarTitleDisplayMode(.inline)
-                .systemPanelBar()
+            content.panelLargeTitle(String(localized: "搜索"))
         } else {
             content.appRootNavigationTitle(title)
         }

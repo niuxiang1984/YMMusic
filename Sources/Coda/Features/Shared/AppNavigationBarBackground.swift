@@ -56,6 +56,27 @@ extension View {
         font(.system(size: 28, weight: .bold))
     }
 
+    /// Permanent large title centered in the system panel, replacing
+    /// both the top-left large title and the small inline title.
+    @ViewBuilder
+    func panelLargeTitle(_ title: String) -> some View {
+        #if os(iOS)
+        self
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(title)
+                        .font(.system(size: 32, weight: .bold))
+                        .lineLimit(1)
+                }
+            }
+            .systemPanelBar()
+        #else
+        self.appRootNavigationTitle(title)
+        #endif
+    }
+
     /// Obvious frosted system panel: a visible material background on
     /// the navigation bar instead of the fully transparent scroll edge.
     @ViewBuilder
