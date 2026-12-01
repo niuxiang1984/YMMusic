@@ -45,6 +45,7 @@ struct PlaylistActionLayout: Layout {
 struct PlaylistDetailView: View {
     let playlistID: Int
     var isLikedList = false
+    var usesFlowingBackground = false
     var recommendationContext: RecommendationContext?
     var onDeleted: (() -> Void)?
 
@@ -69,9 +70,10 @@ struct PlaylistDetailView: View {
     @State private var showSearch = false
     #endif
 
-    init(playlistID: Int, isLikedList: Bool = false, recommendationContext: RecommendationContext? = nil, onDeleted: (() -> Void)? = nil) {
+    init(playlistID: Int, isLikedList: Bool = false, usesFlowingBackground: Bool = false, recommendationContext: RecommendationContext? = nil, onDeleted: (() -> Void)? = nil) {
         self.playlistID = playlistID
         self.isLikedList = isLikedList
+        self.usesFlowingBackground = usesFlowingBackground
         self.recommendationContext = recommendationContext
         self.onDeleted = onDeleted
         _model = StateObject(wrappedValue: PlaylistContent(playlistID: playlistID))
@@ -100,6 +102,14 @@ struct PlaylistDetailView: View {
 
     private var isLikedPlaylist: Bool {
         isLikedList || (displayedDetail?.specialType == 5 && isOwnPlaylist)
+    }
+
+    private var chartFlowingBackground: Bool {
+        #if os(iOS)
+        usesFlowingBackground
+        #else
+        false
+        #endif
     }
 
     private var isCompact: Bool { phoneLayout.isEnabled }
@@ -189,7 +199,12 @@ struct PlaylistDetailView: View {
             .id("playlistTop")
         }
         .loadingCrossfade(model.isLoading)
-        .modifier(DetailArtworkBackground(artworkURL: displayedDetail?.coverURL))
+        .background {
+            if chartFlowingBackground {
+                HomeBackground(colorScheme: colorScheme)
+            }
+        }
+        .modifier(DetailArtworkBackground(artworkURL: displayedDetail?.coverURL, enabled: !chartFlowingBackground))
         .musicLibraryNavigationTitle(displayedDetail?.name ?? String(localized: "歌单"), enabled: true)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

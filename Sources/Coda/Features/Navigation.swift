@@ -108,6 +108,7 @@ enum Destination: Hashable {
     case shortcuts
     #endif
     case playlist(Int)
+    case chartPlaylist(Int)
     case radarPlaylist(Int)
     case album(Int)
     case artist(Int)
@@ -217,6 +218,8 @@ struct DestinationsModifier: ViewModifier {
         #endif
         case .playlist(let id):
             PlaylistDetailView(playlistID: id, isLikedList: id == account.likedSongsPlaylist?.id)
+        case .chartPlaylist(let id):
+            PlaylistDetailView(playlistID: id, usesFlowingBackground: true)
         case .radarPlaylist(let id):
             PlaylistDetailView(playlistID: id, recommendationContext: .radar)
         case .album(let id):

@@ -187,7 +187,7 @@ struct ToplistGrid: View {
             alignment: .leading, spacing: Theme.Spacing.section
         ) {
             ForEach(toplists) { toplist in
-                NavigationLink(value: Destination.playlist(toplist.id)) {
+                NavigationLink(value: Destination.chartPlaylist(toplist.id)) {
                     HStack(spacing: Theme.Spacing.component) {
                         CachedAsyncImage(url: toplist.coverImgUrl?.resizedImageURL(256))
                             .frame(width: 110, height: 110)

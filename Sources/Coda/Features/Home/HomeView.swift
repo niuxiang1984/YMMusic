@@ -1217,7 +1217,7 @@ struct HomeToplistsSection: View {
                             growthRatios: model.toplistGrowthRatios[chart.id] ?? [:],
                             failed: model.failedToplistIDs.contains(chart.id),
                             onRetry: { Task { await model.retryToplistTracks(id: chart.id) } },
-                            onOpen: { openDestination(.playlist(chart.id)) },
+                            onOpen: { openDestination(.chartPlaylist(chart.id)) },
                             onPlay: { track, tracks in
                                 player.play(tracks: tracks, source: .playlist(chart.id), startAt: track,
                                             context: .playlist(id: chart.id, name: chart.name))
@@ -1245,7 +1245,7 @@ struct HomeToplistsSection: View {
                     Divider().padding(.leading, 104)
                 }
                 Button {
-                    openDestination(.playlist(chart.id))
+                    openDestination(.chartPlaylist(chart.id))
                 } label: {
                     HStack(spacing: Theme.Spacing.control) {
                         Text("\(index + 1)")
