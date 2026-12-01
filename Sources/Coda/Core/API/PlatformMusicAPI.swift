@@ -408,15 +408,17 @@ final class PlatformMusicAPI {
     func playlistDetail(id: Int) async throws -> NeteaseAPI.PlaylistDetailResponse {
         let ticket = MusicProviderContext.shared.ticket
         await prepareCatalog()
-        try MusicProviderContext.shared.check(ticket)
-        guard var item = catalog.playlists[id], source(item.source) == provider else { throw MusicProviderError.missingTrack }
+        guard var item = catalog.playlists[id] else { throw MusicProviderError.missingTrack }
+        // Playlists load by their own platform, not the current one, so
+        // cross-platform playlists open from any home platform.
+        let itemProvider = source(item.source)
         // Recover collections completed by the server even if an older client
         // reported a failure afterwards. Public and account list IDs differ.
-        if provider == .kugou, !catalog.charts.contains(id),
+        if itemProvider == .kugou, !catalog.charts.contains(id),
            item.ownerID != KugouMusicAuth.shared.userId,
            catalog.playlists.values.contains(where: { $0.source == .kugou && $0.isSubscribed == true && $0.ownerID == KugouMusicAuth.shared.userId }),
            let resolved = try? await KugouMusicAPI.shared.collectionSource(item) {
-            try MusicProviderContext.shared.check(ticket)
+            if itemProvider == provider { try MusicProviderContext.shared.check(ticket) }
             item = resolved
             item.isSubscribed = collectedKugouPlaylist(for: resolved) != nil
         }
@@ -426,7 +428,7 @@ final class PlatformMusicAPI {
             songs = try await QQMusicAPI.shared.radioSongs(id: item.id)
         } else if isQishuiChart(id) {
             songs = try await QishuiMusicAPI.shared.chartEntries(id: item.id).map(\.song)
-        } else if provider == .qishui {
+        } else if itemProvider == .qishui {
             guard let reference = item.qishui else { throw MusicProviderError.missingTrack }
             if let radio = reference.radio {
                 let api = QishuiMusicAPI.shared
@@ -444,7 +446,7 @@ final class PlatformMusicAPI {
                 }
                 item.isSubscribed = AccountStore.shared.subscribedPlaylists.contains { $0.id == id }
             }
-        } else if provider == .bodian {
+        } else if itemProvider == .bodian {
             guard let reference = item.bodian else { throw MusicProviderError.missingTrack }
             if let index = reference.aiIndex {
                 let detail = try await BodianMusicAPI.shared.aiPlaylist(index: index, passRecName: reference.passRecName ?? "")
@@ -465,29 +467,29 @@ final class PlatformMusicAPI {
             }
             item.isSubscribed = AccountStore.shared.subscribedPlaylists.contains { $0.id == id }
             }
-        } else if provider == .kuwo {
+        } else if itemProvider == .kuwo {
             songs = catalog.charts.contains(id)
                 ? try await KuwoMusicAPI.chartSongs(boardID: item.id)
                 : try await KuwoMusicAPI.playlistSongs(pid: item.id)
-        } else if provider == .migu {
+        } else if itemProvider == .migu {
             songs = catalog.charts.contains(id)
                 ? try await MiguMusicAPI.chartSongs(boardID: item.id)
                 : try await MiguMusicAPI.playlistSongs(playlistID: item.id)
         } else if catalog.charts.contains(id) {
-            songs = try await (provider == .qq ? QQMusicAPI.shared.topListSongs(topid: item.id, limit: 100) : KugouMusicAPI.shared.rankSongs(rankID: item.id))
+            songs = try await (itemProvider == .qq ? QQMusicAPI.shared.topListSongs(topid: item.id, limit: 100) : KugouMusicAPI.shared.rankSongs(rankID: item.id))
         } else {
-            songs = try await (provider == .qq ? QQMusicAPI.shared.playlistSongs(listID: item.id,
+            songs = try await (itemProvider == .qq ? QQMusicAPI.shared.playlistSongs(listID: item.id,
                 ownedDirectoryID: item.ownerID == QQMusicAuth.shared.uin ? item.qqDirectoryID : nil) : KugouMusicAPI.shared.playlistSongs(playlist: item))
         }
-        if provider == .qq, QQMusicAuth.shared.isLoggedIn, !catalog.charts.contains(id), item.isQQRadio != true, item.id > 0, item.isOwned != true,
+        if itemProvider == .qq, QQMusicAuth.shared.isLoggedIn, !catalog.charts.contains(id), item.isQQRadio != true, item.id > 0, item.isOwned != true,
            let subscribed = try? await QQMusicAPI.shared.playlistSubscribed(id: item.id) {
             item.isSubscribed = subscribed
         }
-        try MusicProviderContext.shared.check(ticket)
+        if itemProvider == provider { try MusicProviderContext.shared.check(ticket) }
         let mapped = try tracks(songs)
-        let liked = provider == .qishui || provider == .bodian ? isFavoritesPlaylist(item) : item.id == QQMusicAPI.qqLikedPlaylistID
+        let liked = itemProvider == .qishui || itemProvider == .bodian ? isFavoritesPlaylist(item) : item.id == QQMusicAPI.qqLikedPlaylistID
         let owned: Bool
-        switch provider {
+        switch itemProvider {
         case .qishui: owned = QishuiMusicAPI.shared.isLoggedIn && (liked || item.ownerID == QishuiMusicAPI.shared.userID)
         case .bodian: owned = BodianMusicAPI.shared.isLoggedIn && (liked || item.ownerID == BodianMusicAPI.shared.userID)
         case .kuwo, .migu: owned = false

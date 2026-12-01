@@ -339,11 +339,17 @@ enum NeteaseAPI {
     }
 
     static func playlistDetail(id: Int) async throws -> PlaylistDetailResponse {
-        if MusicProviderContext.shared.current != .netease { return try await PlatformMusicAPI.shared.playlistDetail(id: id) }
-        try MusicProviderContext.shared.requireNetease()
+        // Route by the playlist's own platform: positive ids are NetEase,
+        // negative ids belong to the platform catalog.
+        if id < 0 { return try await PlatformMusicAPI.shared.playlistDetail(id: id) }
         guard id > 0 else { throw MusicProviderError.missingTrack }
-        return try await eapi(PlaylistDetailResponse.self, "/v6/playlist/detail",
-                        ["id": id, "n": 100_000, "s": 8])
+        if MusicProviderContext.shared.current == .netease {
+            return try await eapi(PlaylistDetailResponse.self, "/v6/playlist/detail",
+                            ["id": id, "n": 100_000, "s": 8])
+        }
+        let isolated = NeteaseClient(configuration: .ephemeral, persistsCookies: false)
+        let data = try await isolated.eapi("/v6/playlist/detail", ["id": id, "n": 100_000, "s": 8])
+        return try isolated.decoded(PlaylistDetailResponse.self, from: data)
     }
 
     /// Import an external playlist by platform + numeric ID (parsed from a
