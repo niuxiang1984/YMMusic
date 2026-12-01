@@ -64,6 +64,8 @@ struct NowPlayingView: View {
     @AppStorage("playerKeepScreenAwake") private var keepScreenAwake = false
     @State private var loadedArtwork = CachedImageState()
     @State private var loadedArtworkColors: ArtworkColors = .fallback
+    @State private var customCoverLoadedImage: PlatformImage?
+    @State private var customCoverLoadedKey = ""
     @State private var portraitLyricsEntrancePresented = true
     @State private var portraitLyricsEntranceStartedAt: ContinuousClock.Instant?
     @State private var portraitLyricsExitStartedAt: ContinuousClock.Instant?
@@ -157,6 +159,9 @@ struct NowPlayingView: View {
             preloadSwipeNeighbors()
             await player.loadCurrentLyricsIfNeeded()
         }
+        .task(id: customCoverKey) {
+            loadCustomCover()
+        }
         .onAppear { updateIdleTimer() }
         .onChange(of: keepScreenAwake) { _ in updateIdleTimer() }
         .onChange(of: player.showNowPlaying) { _ in updateIdleTimer() }
@@ -211,7 +216,8 @@ struct NowPlayingView: View {
         #if os(macOS)
         artworkStore.artwork
         #else
-        customCoverImage ?? loadedArtwork.image(for: currentArtworkURL)
+        (customCoverLoadedKey == customCoverKey ? customCoverLoadedImage : nil)
+            ?? loadedArtwork.image(for: currentArtworkURL)
         #endif
     }
 
@@ -220,13 +226,27 @@ struct NowPlayingView: View {
         UIApplication.shared.isIdleTimerDisabled = keepScreenAwake && player.showNowPlaying
     }
 
-    private var customCoverImage: PlatformImage? {
-        _ = customCoverVersion
+    private var customCoverKey: String {
+        "\(player.currentTrack?.id ?? 0)-\(customCoverVersion)"
+    }
+
+    /// Load the custom cover once per track/version. Reading and
+    /// decoding the file on every body evaluation (the old computed
+    /// property) handed the spinning cover a brand-new image each
+    /// frame, forcing constant re-layout and freezing swipe drags.
+    private func loadCustomCover() {
+        let key = customCoverKey
         guard let trackID = player.currentTrack?.id,
               let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
                 .appendingPathComponent("custom-covers/\(trackID).jpg"),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return PlatformImage(data: data)
+              let data = try? Data(contentsOf: url),
+              let image = PlatformImage(data: data) else {
+            customCoverLoadedImage = nil
+            customCoverLoadedKey = key
+            return
+        }
+        customCoverLoadedImage = image
+        customCoverLoadedKey = key
     }
     #endif
 
