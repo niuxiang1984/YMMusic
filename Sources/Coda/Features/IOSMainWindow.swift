@@ -1148,17 +1148,22 @@ private struct SettingsTabView: View {
         SettingsView()
             .panelLargeTitle(String(localized: "设置"), leading: true)
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    NavigationLink {
-                        LibraryView(showLogin: $showLogin, showsSettingsButton: false)
-                    } label: {
-                        avatarIcon
-                            .frame(width: 28, height: 28)
-                            .clipShape(Circle())
-                    }
-                    .accessibilityLabel("我的")
+                if #available(iOS 26.0, *) {
+                    ToolbarItem(placement: .primaryAction) { avatarLink }
+                        .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .primaryAction) { avatarLink }
                 }
             }
+    }
+
+    private var avatarLink: some View {
+        NavigationLink {
+            LibraryView(showLogin: $showLogin, showsSettingsButton: false)
+        } label: {
+            avatarIcon
+        }
+        .accessibilityLabel("我的")
     }
 
     private var avatarIcon: some View {
@@ -1170,8 +1175,11 @@ private struct SettingsTabView: View {
                     .resizable().scaledToFit()
             }
         }
-        .frame(width: 28, height: 28)
+        .frame(width: 36, height: 36)
         .clipShape(Circle())
+        .frame(width: 40, height: 40)
+        .compatGlass(interactive: true, in: Circle())
+        .contentShape(Circle())
     }
 }
 
