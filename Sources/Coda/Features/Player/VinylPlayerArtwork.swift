@@ -83,10 +83,9 @@ struct VinylArtworkView: View {
     private func discUnit(_ cover: PlatformImage?, discSize: CGFloat, spinning: Bool) -> some View {
         ZStack {
             Ellipse()
-                .fill(RadialGradient(
-                    colors: [Color.black.opacity(0.8), Color.black.opacity(0.28), Color.black.opacity(0)],
-                    center: .center, startRadius: discSize * 0.30, endRadius: discSize * 0.50))
-                .frame(width: discSize, height: discSize)
+                .fill(Color.black.opacity(0.8))
+                .frame(width: discSize * 0.94, height: discSize * 0.94)
+                .blur(radius: discSize * 0.045)
                 .offset(y: discSize * 0.04)
             Image("VinylDisc")
                 .resizable()
@@ -233,8 +232,10 @@ private final class SpinningCoverView: UIView {
     }
 
     /// A new track starts its rotation from upright: drop the spin
-    /// animation and pin the layer to identity so the next spin starts
-    /// from angle zero with no phase carry-over.
+    /// animation and restore identity layer timing so the next spin
+    /// starts from angle zero. The model transform always stays
+    /// identity; rotation lives only in the animation, so SwiftUI
+    /// frame layout can never squash the cover.
     func setResetID(_ id: Int?) {
         guard didSetResetID else {
             didSetResetID = true
@@ -243,11 +244,10 @@ private final class SpinningCoverView: UIView {
         }
         guard id != lastResetID else { return }
         lastResetID = id
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         layer.removeAnimation(forKey: "spin")
-        layer.transform = CATransform3DIdentity
-        CATransaction.commit()
+        layer.speed = 1
+        layer.timeOffset = 0
+        layer.beginTime = 0
         spinAngle = 0
         isSpinning = false
     }
@@ -256,25 +256,31 @@ private final class SpinningCoverView: UIView {
         if spinning {
             guard !isSpinning else { return }
             isSpinning = true
-            let animation = CABasicAnimation(keyPath: "transform.rotation.z")
-            animation.fromValue = spinAngle
-            animation.byValue = Double.pi * 2
-            animation.duration = 10
-            animation.repeatCount = .infinity
-            animation.timingFunction = CAMediaTimingFunction(name: .linear)
-            animation.beginTime = CACurrentMediaTime()
-            layer.add(animation, forKey: "spin")
+            if layer.animation(forKey: "spin") != nil {
+                // Resume the paused animation from its frozen phase.
+                let pausedTime = layer.timeOffset
+                layer.speed = 1
+                layer.timeOffset = 0
+                layer.beginTime = 0
+                layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - pausedTime
+            } else {
+                let animation = CABasicAnimation(keyPath: "transform.rotation.z")
+                animation.fromValue = spinAngle
+                animation.byValue = Double.pi * 2
+                animation.duration = 10
+                animation.repeatCount = .infinity
+                animation.timingFunction = CAMediaTimingFunction(name: .linear)
+                animation.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil)
+                layer.add(animation, forKey: "spin")
+            }
         } else {
             guard isSpinning else { return }
             isSpinning = false
             if let presentation = layer.presentation() {
                 spinAngle = atan2(presentation.transform.m12, presentation.transform.m11)
             }
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            layer.removeAnimation(forKey: "spin")
-            layer.transform = CATransform3DMakeRotation(spinAngle, 0, 0, 1)
-            CATransaction.commit()
+            layer.timeOffset = layer.convertTime(CACurrentMediaTime(), from: nil)
+            layer.speed = 0
         }
     }
 
