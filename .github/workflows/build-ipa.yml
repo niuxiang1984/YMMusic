@@ -8,10 +8,13 @@ permissions:
 
 jobs:
   build-ipa:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+
+      - name: Select Xcode 26.3
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app
 
       # Same unsigned IPA build as release.yml, without version stamping.
       - name: Build unsigned iOS IPA
