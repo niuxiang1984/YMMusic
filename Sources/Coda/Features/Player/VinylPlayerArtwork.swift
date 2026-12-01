@@ -33,10 +33,13 @@ struct VinylArtworkView: View {
             let center = CGPoint(x: geometry.size.width / 2,
                                  y: geometry.size.height / 2 + size * verticalOffset)
             ZStack {
+                // Soft shadow as a radial gradient: a live blur here
+                // re-renders every frame while the disc slides.
                 Ellipse()
-                    .fill(Color.black.opacity(0.8))
-                    .frame(width: discSize * 0.94, height: discSize * 0.94)
-                    .blur(radius: discSize * 0.045)
+                    .fill(RadialGradient(
+                        colors: [Color.black.opacity(0.55), Color.black.opacity(0)],
+                        center: .center, startRadius: discSize * 0.30, endRadius: discSize * 0.52))
+                    .frame(width: discSize * 1.04, height: discSize * 1.04)
                     .position(x: center.x + discOffsetX, y: center.y + discSize * 0.04)
                 Image("VinylDisc")
                     .resizable()
