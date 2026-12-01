@@ -493,6 +493,7 @@ struct NowPlayingView: View {
             .accessibilityHidden(showsArtwork)
 
             portraitArtworkContent(width: width)
+                .simultaneousGesture(swipeUpToNextGesture)
                 .offset(y: showsArtwork || reducePlayerMotion ? 0 : -300)
                 .opacity(showsArtwork ? 1 : 0)
                 .allowsHitTesting(showsArtwork)
@@ -657,6 +658,17 @@ struct NowPlayingView: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
+    }
+
+    /// Swipe up on the artwork switches to the next track.
+    private var swipeUpToNextGesture: some Gesture {
+        DragGesture(minimumDistance: 24)
+            .onEnded { value in
+                let translation = value.translation
+                guard translation.height < -70,
+                      abs(translation.width) < -translation.height else { return }
+                player.next()
+            }
     }
 
     @ViewBuilder
@@ -1008,6 +1020,7 @@ struct NowPlayingView: View {
                 }
             }
             .frame(width: leftWidth, height: contentHeight)
+            .simultaneousGesture(swipeUpToNextGesture)
 
             Group {
                 if isVinyl, iPadPanel == .lyrics, playlistTrack == nil {
