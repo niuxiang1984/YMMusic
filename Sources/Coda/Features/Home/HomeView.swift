@@ -266,10 +266,6 @@ struct HomePlatformMenuButton: View {
                 Text(shortName(account.provider))
                     .font(Theme.Typography.sectionTitle.weight(.semibold))
             }
-            .padding(.horizontal, 6)
-            .frame(height: 40)
-            .compatGlass(interactive: true, in: Capsule())
-            .contentShape(Capsule())
         }
         .accessibilityLabel("切换平台，当前\(account.provider.name)")
     }
@@ -469,10 +465,6 @@ private struct StandardHomeView: View {
                     }
                 } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(width: 36, height: 36)
-                        .compatGlass(interactive: true, in: Circle())
-                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("刷新")

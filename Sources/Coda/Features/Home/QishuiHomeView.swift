@@ -54,10 +54,6 @@ struct QishuiHomeView: View {
                     }
                 } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(width: 36, height: 36)
-                        .compatGlass(interactive: true, in: Circle())
-                        .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("刷新")

@@ -1155,10 +1155,6 @@ private struct SettingsTabView: View {
                         avatarIcon
                             .frame(width: 28, height: 28)
                             .clipShape(Circle())
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 5)
-                            .compatGlass(interactive: true, in: Capsule())
-                            .contentShape(Capsule())
                     }
                     .accessibilityLabel("我的")
                 }
