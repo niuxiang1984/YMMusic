@@ -222,6 +222,26 @@ final class PlayerService: ObservableObject {
 
     var hasCurrentTrack: Bool { currentTrack != nil }
 
+    /// The track a swipe-to-next would land on, mirroring next():
+    /// FM feed, inserted play-next, queue advance, repeat-all wrap.
+    var swipeNextTrack: Track? {
+        if isFMMode { return fmUpcoming.first }
+        if let inserted = playNextList.first { return inserted }
+        guard !activeQueue.isEmpty else { return nil }
+        guard currentIndex >= 0 else { return activeQueue.first }
+        let idx = currentIndex + 1
+        if idx < activeQueue.count { return activeQueue[idx] }
+        return repeatMode == .all && source.qishuiFeed == nil ? activeQueue.first : nil
+    }
+
+    /// The track a swipe-to-previous would land on, mirroring previous().
+    var swipePreviousTrack: Track? {
+        guard let idx = PlaybackAdvancePlan.previousIndex(
+            queueCount: activeQueue.count, currentIndex: currentIndex,
+            isFM: isFMMode, repeatMode: repeatMode) else { return nil }
+        return activeQueue[idx]
+    }
+
     // MARK: - Engine
 
     private let engine = AudioPlaybackDeck()
