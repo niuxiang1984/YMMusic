@@ -339,13 +339,28 @@ private struct WhiteFlowingLight: View {
 /// however the track was changed.
 final class BackdropBlurCache {
     static let shared = BackdropBlurCache()
-    private let cache = NSCache<NSNumber, PlatformImage>()
+
+    /// The entry retains its source image: keying by ObjectIdentifier
+    /// alone let a freed artwork's identifier be reused by the next
+    /// song's artwork, which then inherited the previous song's
+    /// blurred backdrop.
+    private final class Entry {
+        let source: PlatformImage
+        let blurred: PlatformImage
+
+        init(source: PlatformImage, blurred: PlatformImage) {
+            self.source = source
+            self.blurred = blurred
+        }
+    }
+
+    private let cache = NSCache<NSNumber, Entry>()
 
     func blurred(_ image: PlatformImage) -> PlatformImage {
         let key = NSNumber(value: UInt(bitPattern: ObjectIdentifier(image)))
-        if let hit = cache.object(forKey: key) { return hit }
+        if let hit = cache.object(forKey: key), hit.source === image { return hit.blurred }
         let result = render(image) ?? image
-        cache.setObject(result, forKey: key)
+        cache.setObject(Entry(source: image, blurred: result), forKey: key)
         return result
     }
 
