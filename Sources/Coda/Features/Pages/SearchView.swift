@@ -339,6 +339,9 @@ private enum SearchHistoryStore {
 }
 
 struct SearchView: View {
+    /// Tab roots hide the empty navigation bar on iPhone; pushed search
+    /// pages keep it for the back button.
+    var isTabRoot = false
     private var phoneLayout = PhonePageLayout()
     @StateObject private var model: SearchViewModel
     @State private var searchText: String = ""
@@ -385,6 +388,7 @@ struct SearchView: View {
         .appRootNavigationTitle(searchText.isEmpty
                                 ? String(localized: "探索")
                                 : String(localized: "搜索：\(searchText)"))
+        .rootNavigationBarHiddenOnPhone(isTabRoot)
         .task(id: "\(model.tab.rawValue):\(String(describing: model.scope)):\(searchText)") {
             do { try await Task.sleep(nanoseconds: 400_000_000) } catch { return }
             await model.load(tab: model.tab)

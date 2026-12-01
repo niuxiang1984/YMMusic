@@ -46,7 +46,8 @@ private struct MusicLibraryContent: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background { HomeBackground(colorScheme: colorScheme) }
-        .appRootNavigationTitle(String(localized: "音乐库"))
+        .navigationTitle(String(localized: "音乐库"))
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {

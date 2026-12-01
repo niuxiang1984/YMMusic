@@ -5,6 +5,9 @@ import SwiftUI
 struct DownloadedMusicView: View {
     @State private var refreshGate = PanelRefreshGate()
     var collectionID: String?
+    /// Tab roots hide the empty navigation bar on iPhone; pushed copies
+    /// keep it for the back button.
+    var isTabRoot = false
     @ObservedObject private var downloads = DownloadManager.shared
     private let player = PlayerService.shared
     @Environment(\.openDestination) private var openDestination
@@ -19,8 +22,9 @@ struct DownloadedMusicView: View {
     @State private var removalScope: String?
     @State private var isRemoving = false
 
-    init(collectionID: String? = nil) {
+    init(collectionID: String? = nil, isTabRoot: Bool = false) {
         self.collectionID = collectionID
+        self.isTabRoot = isTabRoot
     }
 
     private var collection: DownloadCollection? { downloads.collections.first { $0.id == collectionID } }
@@ -84,6 +88,7 @@ struct DownloadedMusicView: View {
         // Same dark/light main background as the other tabs.
         .background { HomeBackground(colorScheme: colorScheme) }
         .musicLibraryNavigationTitle(collection?.name ?? String(localized: "已下载"), enabled: trackLayout.usesPanel)
+        .rootNavigationBarHiddenOnPhone(isTabRoot)
         #if os(iOS)
         .navigationBarTitleDisplayMode(trackLayout.usesPanel || collectionID != nil ? .inline : .large)
         #endif

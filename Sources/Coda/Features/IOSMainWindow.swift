@@ -1041,7 +1041,7 @@ public struct IOSMainWindow: View {
                 tabStack(.musicLibrary) { MusicLibraryView() }
             }
             Tab("本地", systemImage: "iphone", value: .downloads) {
-                tabStack(.downloads) { DownloadedMusicView() }
+                tabStack(.downloads) { DownloadedMusicView(isTabRoot: true) }
             }
             Tab("设置", systemImage: "gearshape", value: .library) {
                 tabStack(.library) { SettingsTabView(showLogin: $showLogin) }
@@ -1049,7 +1049,7 @@ public struct IOSMainWindow: View {
             // Beans-style: search sits at the end of the dock as the
             // dedicated search tab; the field lives in the page.
             Tab("搜索", systemImage: "magnifyingglass", value: .search, role: .search) {
-                tabStack(.search) { SearchView(query: "").id(account.sessionRevision) }
+                tabStack(.search) { SearchView(query: "", isTabRoot: true).id(account.sessionRevision) }
             }
         }
     }
@@ -1059,9 +1059,9 @@ public struct IOSMainWindow: View {
         ZStack(alignment: .bottom) {
             ZStack {
                 page(.home) { tabStack(.home) { HomeView() } }
-                page(.search) { tabStack(.search) { SearchView(query: "").id(account.sessionRevision) } }
+                page(.search) { tabStack(.search) { SearchView(query: "", isTabRoot: true).id(account.sessionRevision) } }
                 page(.musicLibrary) { tabStack(.musicLibrary) { MusicLibraryView() } }
-                page(.downloads) { tabStack(.downloads) { DownloadedMusicView() } }
+                page(.downloads) { tabStack(.downloads) { DownloadedMusicView(isTabRoot: true) } }
                 page(.library) { tabStack(.library) { SettingsTabView(showLogin: $showLogin) } }
             }
 
@@ -1147,6 +1147,7 @@ private struct SettingsTabView: View {
     var body: some View {
         SettingsView()
             .navigationTitle("设置")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     NavigationLink {

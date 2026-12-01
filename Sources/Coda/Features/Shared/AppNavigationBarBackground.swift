@@ -49,6 +49,21 @@ extension View {
     func appNavigationBarBackground() -> some View {
         modifier(AppNavigationBarBackground())
     }
+
+    /// Root tabs whose first row sits at toolbar height hide the empty
+    /// navigation bar on iPhone instead of leaving a blank band above it.
+    @ViewBuilder
+    func rootNavigationBarHiddenOnPhone(_ hidden: Bool) -> some View {
+        #if os(iOS)
+        if hidden && UIDevice.current.userInterfaceIdiom == .phone {
+            self.toolbar(.hidden, for: .navigationBar)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
 }
 
 private struct AppRootNavigationTitle: ViewModifier {
