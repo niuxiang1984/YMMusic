@@ -347,7 +347,7 @@ private struct WhiteFlowingLight: View {
         // re-rendered thirty times a second under the swipe animation.
         // Short side, so the mists keep their portrait size in landscape.
         let diameter = min(size.width, size.height) * 1.1
-        Circle()
+        return Circle()
             .fill(RadialGradient(
                 colors: [Color.white.opacity(opacity), Color.white.opacity(0)],
                 center: .center, startRadius: 0, endRadius: diameter * 0.62))

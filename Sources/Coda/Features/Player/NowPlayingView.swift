@@ -856,11 +856,11 @@ struct NowPlayingView: View {
             let image = await ImageCache.shared.image(for: url) { _ in }
             if swipeTarget?.id == track.id {
                 swipeTargetImage = image
-                if let image, let picUrl = track.album.picUrl {
+                if let image {
                     // Palette extraction is CPU work; running it on the
                     // main actor here hitched the drag that triggered it.
                     let colors = await Task.detached(priority: .utility) {
-                        ArtworkPalette.extract(from: image, cacheKey: picUrl)
+                        ArtworkPalette.extractUncached(from: image)
                     }.value
                     if swipeTarget?.id == track.id {
                         swipeTargetColors = colors

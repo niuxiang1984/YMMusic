@@ -16,6 +16,10 @@ struct ArtworkColors: Equatable {
 enum ArtworkPalette {
     private static var cache: [String: ArtworkColors] = [:]
 
+    nonisolated static func extractUncached(from image: PlatformImage) -> ArtworkColors {
+        compute(from: image)
+    }
+
     @MainActor
     static func extract(from image: PlatformImage, cacheKey: String) -> ArtworkColors {
         if let cached = cache[cacheKey] {
