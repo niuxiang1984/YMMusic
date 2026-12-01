@@ -147,6 +147,8 @@ private final class SpinningCoverView: UIView {
     private var placeholderSide: CGFloat = 0
     private var lastResetID: Int?
     private var didSetResetID = false
+    private var spinAngle: CGFloat = 0
+    private var isSpinning = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -231,8 +233,8 @@ private final class SpinningCoverView: UIView {
     }
 
     /// A new track starts its rotation from upright: drop the spin
-    /// animation so the layer returns to its unrotated state, and the
-    /// next setSpinning starts the phase from zero.
+    /// animation and pin the layer to identity so the next spin starts
+    /// from angle zero with no phase carry-over.
     func setResetID(_ id: Int?) {
         guard didSetResetID else {
             didSetResetID = true
@@ -241,33 +243,38 @@ private final class SpinningCoverView: UIView {
         }
         guard id != lastResetID else { return }
         lastResetID = id
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         layer.removeAnimation(forKey: "spin")
-        layer.speed = 0
-        layer.timeOffset = 0
-        layer.beginTime = 0
+        layer.transform = CATransform3DIdentity
+        CATransaction.commit()
+        spinAngle = 0
+        isSpinning = false
     }
 
     func setSpinning(_ spinning: Bool) {
-        if layer.animation(forKey: "spin") == nil {
+        if spinning {
+            guard !isSpinning else { return }
+            isSpinning = true
             let animation = CABasicAnimation(keyPath: "transform.rotation.z")
+            animation.fromValue = spinAngle
             animation.byValue = Double.pi * 2
             animation.duration = 10
             animation.repeatCount = .infinity
-            animation.isRemovedOnCompletion = false
             animation.timingFunction = CAMediaTimingFunction(name: .linear)
+            animation.beginTime = CACurrentMediaTime()
             layer.add(animation, forKey: "spin")
-            layer.speed = 0
-            layer.timeOffset = 0
-        }
-        if spinning, layer.speed == 0 {
-            let pausedTime = layer.timeOffset
-            layer.speed = 1
-            layer.timeOffset = 0
-            layer.beginTime = 0
-            layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - pausedTime
-        } else if !spinning, layer.speed != 0 {
-            layer.timeOffset = layer.convertTime(CACurrentMediaTime(), from: nil)
-            layer.speed = 0
+        } else {
+            guard isSpinning else { return }
+            isSpinning = false
+            if let presentation = layer.presentation() {
+                spinAngle = atan2(presentation.transform.m12, presentation.transform.m11)
+            }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.removeAnimation(forKey: "spin")
+            layer.transform = CATransform3DMakeRotation(spinAngle, 0, 0, 1)
+            CATransaction.commit()
         }
     }
 
