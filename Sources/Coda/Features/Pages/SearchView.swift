@@ -353,7 +353,8 @@ struct SearchView: View {
     @Environment(\.iPadChrome) private var iPadChrome
     #endif
 
-    init(query: String, focusRequested: Binding<Bool> = .constant(false)) {
+    init(query: String, focusRequested: Binding<Bool> = .constant(false), isTabRoot: Bool = false) {
+        self.isTabRoot = isTabRoot
         _focusRequested = focusRequested
         _model = StateObject(wrappedValue: SearchViewModel(query: query))
         _searchText = State(initialValue: query)
