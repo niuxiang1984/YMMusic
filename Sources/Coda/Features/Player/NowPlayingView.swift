@@ -658,9 +658,11 @@ struct NowPlayingView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
                 .padding(.bottom, 18)
+                .modifier(SwipeMetaVisibility(motion: swipeMotion, animating: swipeTrackAnimating))
                 PortraitLyricPreview()
                     .frame(width: controlsWidth, height: lyricPreviewHeight)
                     .padding(.bottom, 2)
+                    .modifier(SwipeMetaVisibility(motion: swipeMotion, animating: swipeTrackAnimating))
                 Color.clear.frame(height: controlsHeight)
                     .accessibilityHidden(true)
             }
@@ -1279,9 +1281,11 @@ struct NowPlayingView: View {
                 .frame(width: controlsWidth, alignment: .center)
                 .frame(minHeight: iPadMetadataHeight)
                 .fixedSize(horizontal: false, vertical: true)
+                .modifier(SwipeMetaVisibility(motion: swipeMotion, animating: swipeTrackAnimating))
                 PortraitLyricPreview(lineCount: collapsed ? 6 : 3, fontScale: 1.5)
                     .frame(width: controlsWidth, height: collapsed ? 243 : 120)
                     .padding(.top, 10)
+                    .modifier(SwipeMetaVisibility(motion: swipeMotion, animating: swipeTrackAnimating))
                 Spacer(minLength: 0)
             }
             .frame(maxHeight: .infinity)
@@ -3015,6 +3019,23 @@ private struct SwipeMotionOpacity: ViewModifier {
 
     func body(content: Content) -> some View {
         content.opacity(motion.backdropOpacity)
+    }
+}
+
+/// Title and lyric blocks vanish the moment a swipe starts and only
+/// return once the incoming disc has settled, so the old song's text
+/// never rides along with the sliding disc.
+private struct SwipeMetaVisibility: ViewModifier {
+    @ObservedObject var motion: SwipeMotionState
+    var animating: Bool
+
+    func body(content: Content) -> some View {
+        let hidden = animating || motion.offsetX != 0
+        content
+            .opacity(hidden ? 0 : 1)
+            .animation(hidden ? nil : .easeOut(duration: 0.25), value: hidden)
+            .allowsHitTesting(!hidden)
+            .accessibilityHidden(hidden)
     }
 }
 
