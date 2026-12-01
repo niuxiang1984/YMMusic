@@ -7,6 +7,37 @@ struct LocalPlaylist: Codable, Identifiable, Hashable {
     var tracks: [Track]
     var sourceLabel: String
 
+    private enum CodingKeys: String, CodingKey {
+        case id, name, coverURL, tracks, sourceLabel
+    }
+
+    /// Decode tracks one by one so a single malformed track snapshot
+    /// cannot make the whole playlist (and every other playlist) vanish.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        coverURL = try container.decodeIfPresent(String.self, forKey: .coverURL)
+        sourceLabel = (try? container.decode(String.self, forKey: .sourceLabel)) ?? "自建歌单"
+        var decodedTracks: [Track] = []
+        if var tracksContainer = try? container.nestedUnkeyedContainer(forKey: .tracks) {
+            while !tracksContainer.isAtEnd {
+                if let track = try? tracksContainer.decode(Track.self) {
+                    decodedTracks.append(track)
+                } else {
+                    _ = try? tracksContainer.decode(SkippedTrack.self)
+                }
+            }
+        }
+        tracks = decodedTracks
+    }
+
+    private struct SkippedTrack: Decodable {
+        init(from decoder: Decoder) throws {
+            _ = try decoder.singleValueContainer()
+        }
+    }
+
     init(name: String, coverURL: String? = nil, tracks: [Track] = [], sourceLabel: String = "自建歌单") {
         id = UUID()
         self.name = name
@@ -26,9 +57,20 @@ final class LocalPlaylistsStore: ObservableObject {
     private let defaultsKey = "localPlaylists.v1"
 
     private init() {
-        if let data = UserDefaults.standard.data(forKey: defaultsKey),
-           let decoded = try? JSONDecoder().decode([LocalPlaylist].self, from: data) {
+        guard let data = UserDefaults.standard.data(forKey: defaultsKey) else { return }
+        if let decoded = try? JSONDecoder().decode([LocalPlaylist].self, from: data) {
             playlists = decoded
+            return
+        }
+        // Salvage playlist by playlist instead of dropping everything.
+        struct FailablePlaylist: Decodable {
+            let value: LocalPlaylist?
+            init(from decoder: Decoder) throws {
+                value = try? LocalPlaylist(from: decoder)
+            }
+        }
+        if let salvaged = try? JSONDecoder().decode([FailablePlaylist].self, from: data) {
+            playlists = salvaged.compactMap(\.value)
         }
     }
 
