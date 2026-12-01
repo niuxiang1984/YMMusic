@@ -68,17 +68,23 @@ struct VinylArtworkView: View {
         }
     }
 
-    /// One disc: the shadow is baked into the disc asset (canvas 1152
-    /// around the 976 disc, center unchanged), so disc and shadow
-    /// slide as one image layer and the center hole stays aligned
-    /// with the cover. Only the centered disc's cover spins.
+    /// One disc: a static radial-gradient shadow sits behind the disc
+    /// image and slides with it. The gradient fades to zero at its own
+    /// edge, so nothing is clipped; being a static fill it costs no
+    /// per-frame work while sliding. Only the centered disc's cover spins.
     @ViewBuilder
     private func discUnit(_ cover: PlatformImage?, discSize: CGFloat, spinning: Bool) -> some View {
         ZStack {
+            Ellipse()
+                .fill(RadialGradient(
+                    colors: [Color.black.opacity(0.8), Color.black.opacity(0.28), Color.black.opacity(0)],
+                    center: .center, startRadius: discSize * 0.30, endRadius: discSize * 0.50))
+                .frame(width: discSize, height: discSize)
+                .offset(y: discSize * 0.04)
             Image("VinylDisc")
                 .resizable()
                 .scaledToFit()
-                .frame(width: discSize * 1152 / 976, height: discSize * 1152 / 976)
+                .frame(width: discSize, height: discSize)
             if spinning {
                 SpinningCover(image: cover, isPlaying: isPlaying, size: discSize)
             } else if let cover {
