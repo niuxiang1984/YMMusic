@@ -62,15 +62,20 @@ final class LocalImportedMusicStore: ObservableObject {
         let scoped = folder.startAccessingSecurityScopedResource()
         defer { if scoped { folder.stopAccessingSecurityScopedResource() } }
         var files: [URL] = []
-        if let enumerator = FileManager.default.enumerator(
-            at: folder,
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles]
-        ) {
-            for case let file as URL in enumerator
-            where Self.audioExtensions.contains(file.pathExtension.lowercased()) {
-                if (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true {
-                    files.append(file)
+        // Coordinated reading is required for folders from file providers
+        // such as iCloud Drive; a plain enumerator can come back empty.
+        var coordinationError: NSError?
+        NSFileCoordinator().coordinate(readingItemAt: folder, options: .withoutChanges, error: &coordinationError) { coordinatedURL in
+            if let enumerator = FileManager.default.enumerator(
+                at: coordinatedURL,
+                includingPropertiesForKeys: [.isRegularFileKey],
+                options: [.skipsHiddenFiles]
+            ) {
+                for case let file as URL in enumerator
+                where Self.audioExtensions.contains(file.pathExtension.lowercased()) {
+                    if (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true {
+                        files.append(file)
+                    }
                 }
             }
         }

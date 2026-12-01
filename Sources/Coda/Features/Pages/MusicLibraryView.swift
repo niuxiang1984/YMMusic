@@ -493,6 +493,17 @@ private final class LocalImportPickerPresenter: NSObject, UIDocumentPickerDelega
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        handlePick(urls, controller: controller)
+    }
+
+    /// Single-selection picks (folder mode) can arrive through the legacy
+    /// one-document callback instead of the array one; without it the
+    /// picker's Open button appears to do nothing.
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentAt url: URL) {
+        handlePick([url], controller: controller)
+    }
+
+    private func handlePick(_ urls: [URL], controller: UIDocumentPickerViewController) {
         let callback = onPick
         onPick = nil
         callback?(urls)
