@@ -46,7 +46,7 @@ private struct MusicLibraryContent: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background { HomeBackground(colorScheme: colorScheme) }
-        .panelLargeTitle(String(localized: "音乐库"))
+        .panelLargeTitle(String(localized: "音乐库"), leading: true)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {

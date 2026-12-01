@@ -56,19 +56,28 @@ extension View {
         font(.system(size: 28, weight: .bold))
     }
 
-    /// Permanent large title centered in the system panel, replacing
-    /// both the top-left large title and the small inline title.
+    /// Permanent large title in the system panel, replacing both the
+    /// top-left large title and the small inline title. Centered by
+    /// default; leading puts it on the panel's left side.
     @ViewBuilder
-    func panelLargeTitle(_ title: String) -> some View {
+    func panelLargeTitle(_ title: String, leading: Bool = false) -> some View {
         #if os(iOS)
         self
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(title)
-                        .font(.system(size: 32, weight: .bold))
-                        .lineLimit(1)
+                if leading {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Text(title)
+                            .font(.system(size: 32, weight: .bold))
+                            .lineLimit(1)
+                    }
+                } else {
+                    ToolbarItem(placement: .principal) {
+                        Text(title)
+                            .font(.system(size: 32, weight: .bold))
+                            .lineLimit(1)
+                    }
                 }
             }
             .systemPanelBar()

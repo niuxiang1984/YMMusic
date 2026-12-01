@@ -390,13 +390,6 @@ struct SearchView: View {
         .modifier(SearchRootTitle(isTabRoot: isTabRoot, title: searchText.isEmpty
                                   ? String(localized: "探索")
                                   : String(localized: "搜索：\(searchText)")))
-        .safeAreaInset(edge: .top) {
-            if isTabRoot {
-                inlineSearchField
-                    .padding(.horizontal, phoneLayout.contentInset)
-                    .padding(.vertical, 6)
-            }
-        }
         #else
         .appRootNavigationTitle(searchText.isEmpty
                                 ? String(localized: "探索")
@@ -569,7 +562,7 @@ struct SearchView: View {
         ScenePreservingScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.section) {
                 #if os(iOS)
-                if UIDevice.current.userInterfaceIdiom == .pad || (phoneLayout.isEnabled && !isTabRoot) {
+                if UIDevice.current.userInterfaceIdiom == .pad || phoneLayout.isEnabled {
                     inlineSearchField
                         .padding(.horizontal, phoneLayout.contentInset)
                         .pageHeaderTopPadding(8)

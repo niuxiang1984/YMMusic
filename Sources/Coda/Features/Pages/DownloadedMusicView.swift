@@ -88,7 +88,7 @@ struct DownloadedMusicView: View {
         // Same dark/light main background as the other tabs.
         .background { HomeBackground(colorScheme: colorScheme) }
         #if os(iOS)
-        .panelLargeTitle(collection?.name ?? (isTabRoot ? String(localized: "我的音乐") : String(localized: "已下载")))
+        .panelLargeTitle(collection?.name ?? (isTabRoot ? String(localized: "我的音乐") : String(localized: "已下载")), leading: isTabRoot)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 downloadQueueButton
