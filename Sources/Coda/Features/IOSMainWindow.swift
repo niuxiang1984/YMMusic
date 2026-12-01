@@ -1146,7 +1146,7 @@ private struct SettingsTabView: View {
 
     var body: some View {
         SettingsView()
-            .panelLargeTitle(String(localized: "设置"))
+            .panelLargeTitle(String(localized: "设置"), leading: true)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     NavigationLink {
