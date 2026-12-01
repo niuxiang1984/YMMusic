@@ -50,6 +50,12 @@ extension View {
         modifier(AppNavigationBarBackground())
     }
 
+    /// Fixed top-tier page titles share one style: bold, one size below
+    /// the large navigation title.
+    func tierTitleStyle() -> some View {
+        font(.system(size: 28, weight: .bold))
+    }
+
     /// Root tabs whose first row sits at toolbar height hide the empty
     /// navigation bar on iPhone instead of leaving a blank band above it.
     @ViewBuilder

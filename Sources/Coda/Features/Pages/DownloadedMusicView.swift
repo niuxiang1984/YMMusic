@@ -88,6 +88,27 @@ struct DownloadedMusicView: View {
         // Same dark/light main background as the other tabs.
         .background { HomeBackground(colorScheme: colorScheme) }
         .musicLibraryNavigationTitle(collection?.name ?? String(localized: "已下载"), enabled: trackLayout.usesPanel)
+        #if os(iOS)
+        .safeAreaInset(edge: .top) {
+            if isTabRoot {
+                ZStack {
+                    Text(collection?.name ?? String(localized: "我的音乐"))
+                        .tierTitleStyle()
+                        .lineLimit(1)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("\(tracks.count) 首歌曲")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        Spacer(minLength: 12)
+                        downloadQueueButton
+                    }
+                }
+                .padding(.horizontal, Theme.Layout.contentInset)
+                .padding(.vertical, 6)
+            }
+        }
+        #endif
         .rootNavigationBarHiddenOnPhone(isTabRoot)
         #if os(iOS)
         .navigationBarTitleDisplayMode(trackLayout.usesPanel || collectionID != nil ? .inline : .large)
@@ -172,17 +193,19 @@ struct DownloadedMusicView: View {
 
     private func downloadsHeader(tracks: [Track]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.control) {
-            ZStack {
-                Text(collection?.name ?? String(localized: "我的音乐"))
-                    .font(Font.title3.weight(.bold))
-                    .lineLimit(1)
-                HStack(alignment: .firstTextBaseline) {
-                    Text("\(self.tracks.count) 首歌曲")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(.secondary)
+            if !isTabRoot {
+                ZStack {
+                    Text(collection?.name ?? String(localized: "我的音乐"))
+                        .tierTitleStyle()
                         .lineLimit(1)
-                    Spacer(minLength: 12)
-                    downloadQueueButton
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("\(self.tracks.count) 首歌曲")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        Spacer(minLength: 12)
+                        downloadQueueButton
+                    }
                 }
             }
             HStack(spacing: Theme.Spacing.small) {

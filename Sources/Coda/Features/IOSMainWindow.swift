@@ -1146,10 +1146,11 @@ private struct SettingsTabView: View {
 
     var body: some View {
         SettingsView()
-            .navigationTitle("设置")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+            .safeAreaInset(edge: .top) {
+                HStack(alignment: .center) {
+                    Text("设置")
+                        .tierTitleStyle()
+                    Spacer(minLength: 12)
                     NavigationLink {
                         LibraryView(showLogin: $showLogin, showsSettingsButton: false)
                     } label: {
@@ -1157,7 +1158,10 @@ private struct SettingsTabView: View {
                     }
                     .accessibilityLabel("我的")
                 }
+                .padding(.horizontal, Theme.Layout.contentInset)
+                .padding(.vertical, 6)
             }
+            .rootNavigationBarHiddenOnPhone(true)
     }
 
     private var avatarIcon: some View {

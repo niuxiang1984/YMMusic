@@ -390,6 +390,19 @@ struct SearchView: View {
                                 ? String(localized: "探索")
                                 : String(localized: "搜索：\(searchText)"))
         .rootNavigationBarHiddenOnPhone(isTabRoot)
+        #if os(iOS)
+        .safeAreaInset(edge: .top) {
+            if isTabRoot {
+                VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+                    Text(String(localized: "搜索"))
+                        .tierTitleStyle()
+                    inlineSearchField
+                }
+                .padding(.horizontal, phoneLayout.contentInset)
+                .padding(.vertical, 6)
+            }
+        }
+        #endif
         .task(id: "\(model.tab.rawValue):\(String(describing: model.scope)):\(searchText)") {
             do { try await Task.sleep(nanoseconds: 400_000_000) } catch { return }
             await model.load(tab: model.tab)
@@ -557,7 +570,7 @@ struct SearchView: View {
         ScenePreservingScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.section) {
                 #if os(iOS)
-                if UIDevice.current.userInterfaceIdiom == .pad || phoneLayout.isEnabled {
+                if UIDevice.current.userInterfaceIdiom == .pad || (phoneLayout.isEnabled && !isTabRoot) {
                     inlineSearchField
                         .padding(.horizontal, phoneLayout.contentInset)
                         .pageHeaderTopPadding(8)
