@@ -74,6 +74,7 @@ struct NowPlayingView: View {
     @State private var swipeTrackAnimating = false
     @State private var swipeTarget: Track?
     @State private var swipeTargetImage: PlatformImage?
+    @State private var swipeTargetColors: ArtworkColors = .fallback
     @State private var swipeBackdropOpacity: Double = 0
     @AppStorage("playerBackground") private var playerBackgroundMode = "artwork"
     @State private var suppressArtworkAlbumTap = false
@@ -241,16 +242,17 @@ struct NowPlayingView: View {
             baseBackdrop
             #if os(iOS)
             if let swipeTargetImage, playerStyle != "vinyl" || playerBackgroundMode == "artwork" {
-                Color.clear
-                    .overlay {
-                        Image(platformImage: swipeTargetImage)
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                            .blur(radius: 72)
+                Group {
+                    if playerStyle == "vinyl" {
+                        VinylBackgroundView(artwork: swipeTargetImage)
+                    } else {
+                        NowPlayingFluidBackground(artwork: swipeTargetImage,
+                                                  artworkKey: swipeTarget?.album.picUrl,
+                                                  colors: swipeTargetColors, playing: player.isPlaying)
+                            .environment(\.colorScheme, backgroundColorScheme)
                     }
-                    .clipped()
-                    .ignoresSafeArea()
-                    .opacity(swipeBackdropOpacity)
+                }
+                .opacity(swipeBackdropOpacity)
             }
             #endif
         }
@@ -755,15 +757,22 @@ struct NowPlayingView: View {
                     withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
                         swipeOffsetX = 0
                     }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                        withAnimation(.easeOut(duration: 0.3)) {
+                    Task { @MainActor in
+                        // Keep the overlay until the real backdrop has loaded
+                        // the same artwork; fading earlier exposes the
+                        // fallback backdrop for a frame and reads as a flash.
+                        for _ in 0..<40 {
+                            if player.currentTrack?.id == target.id, artworkImage != nil { break }
+                            try? await Task.sleep(nanoseconds: 50_000_000)
+                        }
+                        try? await Task.sleep(nanoseconds: 450_000_000)
+                        withAnimation(.easeOut(duration: 0.25)) {
                             swipeBackdropOpacity = 0
                         }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                            swipeTarget = nil
-                            swipeTargetImage = nil
-                            swipeTrackAnimating = false
-                        }
+                        try? await Task.sleep(nanoseconds: 250_000_000)
+                        swipeTarget = nil
+                        swipeTargetImage = nil
+                        swipeTrackAnimating = false
                     }
                 }
             }
@@ -784,7 +793,12 @@ struct NowPlayingView: View {
         guard let url = track.album.picUrl?.resizedImageURL(1536) else { return }
         Task { @MainActor in
             let image = await ImageCache.shared.image(for: url) { _ in }
-            if swipeTarget?.id == track.id { swipeTargetImage = image }
+            if swipeTarget?.id == track.id {
+                swipeTargetImage = image
+                if let image, let picUrl = track.album.picUrl {
+                    swipeTargetColors = ArtworkPalette.extract(from: image, cacheKey: picUrl)
+                }
+            }
         }
     }
 
