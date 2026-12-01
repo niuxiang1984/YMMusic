@@ -320,7 +320,8 @@ struct PlaylistDetailView: View {
             subtitle: detail.creator?.nickname ?? account.provider.name,
             avatarURL: detail.creator?.avatarUrl,
             metadataText: "\(detail.trackCount) 首歌曲 · \(Formatters.playCount(detail.playCount)) 次播放",
-            filter: $model.filter, searchFocused: $searchFocused
+            filter: $model.filter, searchFocused: $searchFocused,
+            showsArtwork: !chartFlowingBackground
         ) {
             detailActions(detail)
         }

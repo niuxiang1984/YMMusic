@@ -16,6 +16,7 @@ struct PlaylistHeader<Actions: View>: View {
     @Binding var searchFocused: Bool
     var searchPlaceholder: String = String(localized: "在歌单中搜索")
     var isLoading = false
+    var showsArtwork = true
     @ViewBuilder var actions: () -> Actions
 
     var body: some View {
@@ -24,7 +25,7 @@ struct PlaylistHeader<Actions: View>: View {
                                  subtitle: subtitle, avatarURL: avatarURL,
                                  metadataText: metadataText, searchText: $filter,
                                  searchFocused: $searchFocused, searchPlaceholder: searchPlaceholder,
-                                 isLoading: isLoading, actions: actions)
+                                 isLoading: isLoading, showsArtwork: showsArtwork, actions: actions)
         } else {
             VStack(spacing: 0) {
                 // Search is static page chrome. Keep its actual geometry rather
@@ -37,7 +38,8 @@ struct PlaylistHeader<Actions: View>: View {
 
                 PlaylistDetailHero(artworkURL: artworkURL, title: title,
                                        subtitle: subtitle, avatarURL: avatarURL,
-                                       metadataText: metadataText, isLoading: isLoading, actions: actions)
+                                       metadataText: metadataText, isLoading: isLoading,
+                                       showsArtwork: showsArtwork, actions: actions)
             }
         }
     }
@@ -80,6 +82,7 @@ struct PlaylistDetailHero<Actions: View>: View {
     var circularArtwork = false
     var showsAvatar = true
     var isLoading = false
+    var showsArtwork = true
     @ViewBuilder var actions: () -> Actions
 
     @State private var availableWidth: CGFloat = 320
@@ -92,7 +95,8 @@ struct PlaylistDetailHero<Actions: View>: View {
             IPadDetailHeader(artworkURL: artworkURL, title: title,
                                  subtitle: subtitle, avatarURL: avatarURL,
                                  metadataText: metadataText, circularArtwork: circularArtwork,
-                                 showsAvatar: showsAvatar, isLoading: isLoading, actions: actions)
+                                 showsAvatar: showsAvatar, isLoading: isLoading,
+                                 showsArtwork: showsArtwork, actions: actions)
         } else {
             phoneHero
         }
@@ -100,9 +104,11 @@ struct PlaylistDetailHero<Actions: View>: View {
 
     private var phoneHero: some View {
         VStack(spacing: 0) {
-            artwork
-                .shadow(color: .black.opacity(0.18), radius: 18, y: 10)
-                .accessibilityHidden(true)
+            if showsArtwork {
+                artwork
+                    .shadow(color: .black.opacity(0.18), radius: 18, y: 10)
+                    .accessibilityHidden(true)
+            }
 
             Group {
                 if isLoading {
@@ -116,7 +122,7 @@ struct PlaylistDetailHero<Actions: View>: View {
                         .accessibilityAddTraits(.isHeader)
                 }
             }
-            .padding(.top, Theme.Spacing.page)
+            .padding(.top, showsArtwork ? Theme.Spacing.page : 0)
             .padding(.horizontal, phoneLayout.contentInset)
 
             HStack(spacing: Theme.Spacing.small) {
@@ -206,10 +212,11 @@ private struct IPadDetailHeader<Actions: View>: View {
     var searchFocused: Binding<Bool>? = nil
     var searchPlaceholder: String = String(localized: "在歌单中搜索")
     var isLoading = false
+    var showsArtwork = true
     @ViewBuilder var actions: () -> Actions
 
     var body: some View {
-        MusicLibraryHeaderLayout(title: title, icon: nil, coverURL: artworkURL,
+        MusicLibraryHeaderLayout(title: title, icon: nil, coverURL: showsArtwork ? artworkURL : nil,
                                  circularCover: circularArtwork, isLoading: isLoading, usesPlaylistActions: true,
                                  searchText: searchText, searchFocused: searchFocused,
                                  searchPlaceholder: searchPlaceholder) {
