@@ -257,14 +257,16 @@ final class PlayerService: ObservableObject {
     }
 
     func swipeToNext() {
-        swipeGeneration += 1
         if isFMMode || !playNextList.isEmpty { next(); return }
-        if let target = swipeNextTrack { jumpTo(target) }
+        let target = swipeNextTrack
+        swipeGeneration += 1
+        if let target { jumpTo(target) }
     }
 
     func swipeToPrevious() {
+        let target = swipePreviousTrack
         swipeGeneration += 1
-        if let target = swipePreviousTrack { jumpTo(target) }
+        if let target { jumpTo(target) }
     }
 
     // MARK: - Engine
