@@ -85,27 +85,46 @@ private struct MusicLibraryContent: View {
     /// Presenting the importer in the same runloop as the menu dismissal
     /// gets swallowed; wait for the menu to finish closing first.
     private func presentLocalImporter(folder: Bool) {
+        if folder {
+            importFoldersFromDocuments()
+            return
+        }
         Task {
             try? await Task.sleep(nanoseconds: 350_000_000)
-            LocalImportPickerPresenter.shared.present(folderMode: folder) { urls in
+            LocalImportPickerPresenter.shared.present(folderMode: false) { urls in
                 guard !urls.isEmpty else { return }
-                if folder {
-                    for picked in urls {
-                        // Start the security scope while the picker grant is
-                        // fresh; importFolder balances its own nested access.
-                        let scoped = picked.startAccessingSecurityScopedResource()
-                        Task {
-                            let tracks = await LocalImportedMusicStore.shared.importFolder(picked)
-                            if scoped { picked.stopAccessingSecurityScopedResource() }
-                            addImported(tracks, name: picked.lastPathComponent)
-                        }
-                    }
-                } else {
-                    Task {
-                        let tracks = await LocalImportedMusicStore.shared.importFiles(urls)
-                        addImported(tracks, name: String(localized: "本地导入"))
-                    }
+                Task {
+                    let tracks = await LocalImportedMusicStore.shared.importFiles(urls)
+                    addImported(tracks, name: String(localized: "本地导入"))
                 }
+            }
+        }
+    }
+
+    /// Sideloaded builds cannot confirm a folder in the system document
+    /// picker (the picker opens but folder selection never completes), so
+    /// folder import scans the app's Documents folder instead: the user
+    /// drops folders into Files > Yimi Music and each becomes a playlist.
+    private func importFoldersFromDocuments() {
+        Task {
+            guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+            let excluded: Set<String> = ["Downloads", "ImportedMusic", "custom-covers"]
+            let entries = (try? FileManager.default.contentsOfDirectory(
+                at: documents, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+            let folders = entries.filter { url in
+                !excluded.contains(url.lastPathComponent)
+                    && (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+            }
+            var importedAny = false
+            for folder in folders {
+                let tracks = await LocalImportedMusicStore.shared.importFolder(folder)
+                if !tracks.isEmpty {
+                    importedAny = true
+                    addImported(tracks, name: folder.lastPathComponent)
+                }
+            }
+            if !importedAny {
+                ToastCenter.shared.show(String(localized: "把文件夹放到“文件”App 的 Yimi Music 文件夹里，再点导入文件夹"))
             }
         }
     }

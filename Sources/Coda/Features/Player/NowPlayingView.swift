@@ -497,8 +497,8 @@ struct NowPlayingView: View {
 
             portraitArtworkContent(width: width)
                 .simultaneousGesture(swipeUpToNextGesture)
-                .offset(y: (showsArtwork || reducePlayerMotion ? 0 : -300) + swipeTrackOffset)
-                .opacity(showsArtwork ? swipeTrackOpacity : 0)
+                .offset(y: showsArtwork || reducePlayerMotion ? 0 : -300)
+                .opacity(showsArtwork ? 1 : 0)
                 .allowsHitTesting(showsArtwork)
                 .accessibilityHidden(!showsArtwork)
                 .animation(reducePlayerMotion ? nil : PortraitPageMotion.smooth(
@@ -654,6 +654,8 @@ struct NowPlayingView: View {
                 }
             }
                 .frame(width: displayedFrame.width, height: displayedFrame.height)
+                .offset(y: expanded ? swipeTrackOffset : 0)
+                .opacity(expanded ? swipeTrackOpacity : 1)
                 .position(x: displayedFrame.midX, y: displayedFrame.midY)
                 .animation(PortraitPageMotion.artwork(reduced: reducePlayerMotion), value: expanded)
                 .animation(reducePlayerMotion ? nil : PortraitPageMotion.smooth(duration: 0.48),
@@ -1051,9 +1053,13 @@ struct NowPlayingView: View {
                                      duration: player.duration,
                                      discScale: 0.935, verticalOffset: 0, tonearmScale: 0.87, tonearmPivotXOffset: 0.04)
                         .frame(width: coverSize, height: coverSize)
+                        .offset(y: swipeTrackOffset)
+                        .opacity(swipeTrackOpacity)
                         .accessibilityIdentifier("landscapePlayerArtwork")
                 } else {
                     artworkView(size: coverSize)
+                        .offset(y: swipeTrackOffset)
+                        .opacity(swipeTrackOpacity)
                         .accessibilityIdentifier("landscapePlayerArtwork")
                     Spacer(minLength: metadataSpacing)
                     NowPlayingTrackInfoRow(onOpenDestination: openTrackDestination,
@@ -1065,8 +1071,6 @@ struct NowPlayingView: View {
                 }
             }
             .frame(width: leftWidth, height: contentHeight)
-            .offset(y: swipeTrackOffset)
-            .opacity(swipeTrackOpacity)
             .simultaneousGesture(swipeUpToNextGesture)
 
             Group {
