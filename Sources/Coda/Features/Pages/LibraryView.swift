@@ -38,9 +38,6 @@ struct LibraryView: View {
             }
         }
         .textCase(nil)
-        #if os(iOS)
-        .background { HomeBackground(colorScheme: colorScheme) }
-        #endif
         .appRootNavigationTitle(String(localized: "我的"))
         .panelRefresh(key: "ios-library:\(account.sessionRevision):\(account.libraryRevision):\(SidebarResources.playbackRevision)") { force in
             guard account.provider.supports(.profileStatistics), let uid = account.authenticatedAccountID else {
