@@ -19,6 +19,7 @@ struct ArtistDetailView: View {
 
     private let player = PlayerService.shared
     @Environment(\.openDestination) private var openDestination
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var account: AccountStore
     private var layout = ProfileDetailLayout()
 
@@ -38,7 +39,7 @@ struct ArtistDetailView: View {
     }
 
     var body: some View {
-        ProfileDetailPage(artworkBackdropURL: artist?.picUrl, usesArtworkBackdrop: true) {
+        ProfileDetailPage(artworkBackdropURL: artist?.picUrl, usesArtworkBackdrop: artistUsesArtworkBackdrop) {
             if let artist {
                 profileHeader(artist)
                 if !hotSongs.isEmpty {
@@ -98,6 +99,14 @@ struct ArtistDetailView: View {
             PlayerClearanceSpacer()
         }
         .loadingCrossfade(artist == nil && isLoading)
+        #if os(iOS)
+        .background { HomeBackground(colorScheme: colorScheme) }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                artistToolbarAvatar
+            }
+        }
+        #endif
         .musicLibraryNavigationTitle(artist?.name ?? String(localized: "歌手"), enabled: true)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -183,6 +192,42 @@ struct ArtistDetailView: View {
         }
     }
 
+    private var artistUsesArtworkBackdrop: Bool {
+        #if os(iOS)
+        return false
+        #else
+        return true
+        #endif
+    }
+
+    private var artistShowsArtwork: Bool {
+        #if os(iOS)
+        return false
+        #else
+        return true
+        #endif
+    }
+
+    /// Small artist avatar pinned at the trailing end of the navigation
+    /// bar row, sized like the back button's glass circle.
+    @ViewBuilder
+    private var artistToolbarAvatar: some View {
+        if let artist {
+            CachedAsyncImage(url: artist.picUrl?.resizedImageURL(160), animated: false) {
+                Image(systemName: "person.crop.circle.fill")
+                    .resizable()
+                    .foregroundStyle(.secondary)
+            }
+            .frame(width: 40, height: 40)
+            .clipShape(Circle())
+            .accessibilityHidden(true)
+        } else {
+            SkeletonView(cornerRadius: 20)
+                .frame(width: 40, height: 40)
+                .accessibilityHidden(true)
+        }
+    }
+
     @ViewBuilder
     private func profileHeader(_ artist: ArtistSummary) -> some View {
         detailHeader(artist)
@@ -195,7 +240,7 @@ struct ArtistDetailView: View {
             subtitle: artist.alias.isEmpty ? String(localized: "歌手") : artist.alias.joined(separator: " / "),
             avatarURL: nil,
             metadataText: artistProvider == .netease ? "\(artist.musicSize) 首歌曲 · \(artist.albumSize) 张专辑" : "\(hotSongs.count) 首热门歌曲",
-            circularArtwork: true, showsAvatar: false
+            circularArtwork: true, showsAvatar: false, showsArtwork: artistShowsArtwork
         ) {
             detailActions(artist)
         }
