@@ -261,8 +261,11 @@ struct HomePlatformMenuButton: View {
                 Image(logoName(account.provider))
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 30, height: 30)
+                    .frame(width: 32, height: 32)
                     .clipShape(Circle())
+                    .frame(width: 40, height: 40)
+                    .compatGlass(interactive: true, in: Circle())
+                    .contentShape(Circle())
                 Text(shortName(account.provider))
                     .font(Theme.Typography.sectionTitle.weight(.semibold))
             }
@@ -454,8 +457,15 @@ private struct StandardHomeView: View {
         }
         #if os(iOS)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                HomePlatformMenuButton()
+            if #available(iOS 26.0, *) {
+                ToolbarItem(placement: .topBarLeading) {
+                    HomePlatformMenuButton()
+                }
+                .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .topBarLeading) {
+                    HomePlatformMenuButton()
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {

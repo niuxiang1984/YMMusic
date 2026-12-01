@@ -42,8 +42,15 @@ struct QishuiHomeView: View {
         }
         #if os(iOS)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                HomePlatformMenuButton()
+            if #available(iOS 26.0, *) {
+                ToolbarItem(placement: .topBarLeading) {
+                    HomePlatformMenuButton()
+                }
+                .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .topBarLeading) {
+                    HomePlatformMenuButton()
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
