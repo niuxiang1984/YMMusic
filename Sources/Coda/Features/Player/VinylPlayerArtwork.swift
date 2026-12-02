@@ -54,15 +54,16 @@ struct VinylArtworkView: View {
                 // (a live blur re-renders every frame while sliding),
                 // kept as dark as the original blurred ellipse.
                 ZStack {
-                    discUnit(previousImage, discSize: discSize, spinning: false)
-                        .offset(x: -geometry.size.width)
+                    discUnit(previousImage, discSize: discSize, spinning: true)
+                        .position(x: center.x - geometry.size.width, y: center.y)
                     discUnit(image, discSize: discSize, spinning: true)
-                    discUnit(nextImage, discSize: discSize, spinning: false)
-                        .offset(x: geometry.size.width)
+                        .position(x: center.x, y: center.y)
+                    discUnit(nextImage, discSize: discSize, spinning: true)
+                        .position(x: center.x + geometry.size.width, y: center.y)
                 }
-                .frame(width: discSize, height: discSize)
-                .position(x: center.x, y: center.y)
+                .frame(width: geometry.size.width, height: geometry.size.height)
                 .offset(x: motion.offsetX)
+                .clipped()
                 .onAppear { motion.pageWidth = geometry.size.width }
                 .onChange(of: geometry.size.width) { motion.pageWidth = $0 }
                 TonearmView(isPlaying: isPlaying, duration: duration,
@@ -71,7 +72,6 @@ struct VinylArtworkView: View {
                             pivotXOffset: size * tonearmPivotXOffset)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
-            .clipped()
         }
     }
 
@@ -168,6 +168,15 @@ private final class SpinningCoverView: UIView {
         ringLayer.fillColor = UIColor.clear.cgColor
         ringLayer.strokeColor = UIColor.white.withAlphaComponent(0.24).cgColor
         layer.addSublayer(ringLayer)
+        // Returning from the background can drop layer animations
+        // without any SwiftUI update; re-apply the spin state then.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(appDidBecomeActive),
+            name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
 
     required init?(coder: NSCoder) {
@@ -231,57 +240,66 @@ private final class SpinningCoverView: UIView {
         setNeedsLayout()
     }
 
-    /// A new track starts its rotation from upright: drop the spin
-    /// animation and restore identity layer timing so the next spin
-    /// starts from angle zero. The model transform always stays
-    /// identity; rotation lives only in the animation, so SwiftUI
-    /// frame layout can never squash the cover.
+    /// Beans-style angle continuity: the spin phase is shared by
+    /// every cover (epoch-synced animation), so an incoming disc
+    /// starts at the outgoing disc's exit angle and keeps turning.
+    /// Track changes never reset the phase. The model transform
+    /// always stays identity; rotation lives only in the animation.
     func setResetID(_ id: Int?) {
-        guard didSetResetID else {
-            didSetResetID = true
-            lastResetID = id
-            return
-        }
-        guard id != lastResetID else { return }
         lastResetID = id
-        layer.removeAnimation(forKey: "spin")
-        layer.speed = 1
-        layer.timeOffset = 0
-        layer.beginTime = 0
-        spinAngle = 0
-        isSpinning = false
+        didSetResetID = true
     }
 
+    private var desiredSpinning = false
+
     func setSpinning(_ spinning: Bool) {
-        if spinning {
-            guard !isSpinning else { return }
-            isSpinning = true
+        desiredSpinning = spinning
+        applySpinState()
+    }
+
+    private func applySpinState() {
+        if desiredSpinning {
             if layer.animation(forKey: "spin") != nil {
-                // Resume the paused animation from its frozen phase.
-                let pausedTime = layer.timeOffset
+                if layer.speed == 0 {
+                    // Resume the paused animation from its frozen phase.
+                    let pausedTime = layer.timeOffset
+                    layer.speed = 1
+                    layer.timeOffset = 0
+                    layer.beginTime = 0
+                    layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - pausedTime
+                }
+            } else {
                 layer.speed = 1
                 layer.timeOffset = 0
                 layer.beginTime = 0
-                layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - pausedTime
-            } else {
                 let animation = CABasicAnimation(keyPath: "transform.rotation.z")
-                animation.fromValue = spinAngle
+                animation.fromValue = 0
                 animation.byValue = Double.pi * 2
                 animation.duration = 10
                 animation.repeatCount = .infinity
                 animation.timingFunction = CAMediaTimingFunction(name: .linear)
-                animation.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil)
+                animation.beginTime = 0
                 layer.add(animation, forKey: "spin")
             }
+            isSpinning = true
         } else {
-            guard isSpinning else { return }
-            isSpinning = false
-            if let presentation = layer.presentation() {
-                spinAngle = atan2(presentation.transform.m12, presentation.transform.m11)
+            guard layer.animation(forKey: "spin") != nil, layer.speed != 0 else {
+                isSpinning = false
+                return
             }
             layer.timeOffset = layer.convertTime(CACurrentMediaTime(), from: nil)
             layer.speed = 0
+            isSpinning = false
         }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { applySpinState() }
+    }
+
+    @objc private func appDidBecomeActive() {
+        applySpinState()
     }
 
     private func placeholderImage(side: CGFloat) -> UIImage? {
