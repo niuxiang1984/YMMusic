@@ -69,6 +69,11 @@ struct NowPlayingView: View {
     /// overlay before this is true exposes the dark fallback colors
     /// for a frame (the classic-mode black flash).
     @State private var artworkColorsReady = false
+    /// False while only the cached preview bitmap is applied; the
+    /// full-resolution artwork replaces it moments later and its
+    /// blurred backdrop differs slightly in brightness, so the
+    /// swipe crossfade must not fade until this is true.
+    @State private var artworkFullReady = false
     @State private var customCoverLoadedImage: PlatformImage?
     @State private var customCoverLoadedKey = ""
     @State private var portraitLyricsEntrancePresented = true
@@ -307,6 +312,7 @@ struct NowPlayingView: View {
     private func loadArtwork() async {
         loadedArtworkColors = .fallback
         artworkColorsReady = false
+        artworkFullReady = false
         guard let urlString = player.currentTrack?.album.picUrl,
               let url = currentArtworkURL else {
             loadedArtwork = CachedImageState()
@@ -317,6 +323,7 @@ struct NowPlayingView: View {
             applyArtwork(preview, for: url, cacheKey: urlString)
         }
         if let image { applyArtwork(image, for: url, cacheKey: urlString) }
+        if currentArtworkURL == url { artworkFullReady = true }
     }
 
     private func applyArtwork(_ image: PlatformImage, for url: URL, cacheKey: String) {
@@ -828,7 +835,7 @@ struct NowPlayingView: View {
                         // the same artwork; fading earlier exposes the
                         // fallback backdrop for a frame and reads as a flash.
                         for _ in 0..<40 {
-                            if player.currentTrack?.id == target.id, artworkImage != nil, artworkColorsReady { break }
+                            if player.currentTrack?.id == target.id, artworkImage != nil, artworkColorsReady, artworkFullReady { break }
                             try? await Task.sleep(nanoseconds: 50_000_000)
                         }
                         // Fade between identical images: point the
@@ -839,6 +846,11 @@ struct NowPlayingView: View {
                             swipeTargetImage = artworkImage
                         }
                         try? await Task.sleep(nanoseconds: 450_000_000)
+                        // Re-align once more: the full-resolution bitmap
+                        // may have replaced the preview during the hold.
+                        if player.currentTrack?.id == target.id, let artworkImage {
+                            swipeTargetImage = artworkImage
+                        }
                         withAnimation(.easeOut(duration: 0.25)) {
                             swipeMotion.backdropOpacity = 0
                         }
