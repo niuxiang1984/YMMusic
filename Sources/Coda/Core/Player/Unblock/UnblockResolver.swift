@@ -195,4 +195,10 @@ actor UnblockFailureMemory {
     func removeAll() {
         misses.removeAll()
     }
+
+    /// Forget one song's misses so an explicit retry searches again
+    /// instead of trusting a cold first attempt.
+    func clear(query: UnblockQuery) {
+        misses = misses.filter { $0.key.query != query }
+    }
 }

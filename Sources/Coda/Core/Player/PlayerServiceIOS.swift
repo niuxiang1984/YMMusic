@@ -1510,6 +1510,13 @@ final class PlayerService: ObservableObject {
         // NetEase refused the request. Try other providers.
         if resolvedURL == nil || data?.freeTrialInfo != nil {
             if await resolveAndLoadUnblocked(track, generation: generation, resumeAt: resumeAt) { return }
+            // A cold first attempt can time out every source and land
+            // on the trial even though the song is resolvable; the
+            // sources are warm now, so retry once with the failure
+            // memory and attempted set cleared before accepting it.
+            await UnblockFailureMemory.shared.clear(query: UnblockQuery(track: track))
+            attemptedUnblockSources.removeAll()
+            if await resolveAndLoadUnblocked(track, generation: generation, resumeAt: resumeAt) { return }
         }
         guard generation == resolveGeneration else { return }
 
