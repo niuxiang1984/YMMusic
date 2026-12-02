@@ -1553,6 +1553,33 @@ final class PlayerService: ObservableObject {
               !requiresActivePlayback || isPlaying
         else { return false }
 
+        // A URL resolved earlier (this launch or a previous one) plays
+        // immediately; resolution is the slow part of starting a song.
+        // A stale entry is dropped and resolution runs as before.
+        let wantedQuality = SettingsManager.shared.preferredPlaybackQuality
+        if let cached = ResolvedURLCache.entry(for: track, quality: wantedQuality) {
+            currentUnblockSourceID = cached.sourceID
+            unblockSource = cached.displayName
+            externalQualityTitle = cached.title
+            externalBitrate = cached.bitrate
+            reportingBitrate = cached.bitrate.map { $0 / 1000 }
+            servedQishuiQualityOption = nil
+            servedQuality = cached.qualityRaw
+            isTrial = false
+            let cachedResult = await loadResolvedURL(
+                track,
+                url: cached.url,
+                durationMS: nil,
+                generation: generation,
+                resumeAt: resumeAt
+            )
+            if case .loaded = cachedResult { return true }
+            ResolvedURLCache.remove(for: track, quality: wantedQuality)
+            guard generation == resolveGeneration,
+                  !requiresActivePlayback || isPlaying
+            else { return false }
+        }
+
         let resolution = await UnblockResolver.resolve(
             track,
             quality: SettingsManager.shared.preferredPlaybackQuality,
@@ -1575,6 +1602,7 @@ final class PlayerService: ObservableObject {
         servedQuality = unblocked.quality?.rawValue
         isTrial = false
 
+        ResolvedURLCache.store(unblocked, for: track, quality: wantedQuality)
         let loadResult = await loadResolvedURL(
             track,
             url: unblocked.url,
@@ -1582,7 +1610,10 @@ final class PlayerService: ObservableObject {
             generation: generation,
             resumeAt: resumeAt
         )
-        guard case .loaded = loadResult else { return false }
+        guard case .loaded = loadResult else {
+            ResolvedURLCache.remove(for: track, quality: wantedQuality)
+            return false
+        }
 
         return true
     }
@@ -2474,3 +2505,76 @@ import os
 private let zzLog = Logger(subsystem: "com.yimi.music.zz", category: "seek")
 func zzTrace(_ m: String) { zzLog.notice("ZZ \(m, privacy: .public)") }
 #endif
+
+/// Persisted cache of resolved playback URLs, so a song resolved once
+/// starts immediately next time instead of re-running source probing.
+/// Entries expire after six hours (parse-service URLs are short-lived)
+/// and are dropped the moment one fails to load.
+enum ResolvedURLCache {
+    struct Entry: Codable {
+        var url: URL
+        var sourceIDRaw: String
+        var qualityRaw: String?
+        var bitrate: Int?
+        var title: String?
+        var storedAt: Date
+
+        var sourceID: AudioSourceID { AudioSourceID(rawValue: sourceIDRaw) ?? .custom }
+        var displayName: String { sourceID.displayName }
+    }
+
+    private static let defaultsKey = "resolvedURLCache.v1"
+    private static let lifetime: TimeInterval = 6 * 3600
+    private static let capacity = 200
+
+    private static func key(for track: Track, quality: AudioQuality) -> String {
+        "\(track.provider.rawValue)|\(track.id)|\(quality.rawValue)"
+    }
+
+    private static func loadAll() -> [String: Entry] {
+        guard let data = UserDefaults.standard.data(forKey: defaultsKey),
+              let decoded = try? JSONDecoder().decode([String: Entry].self, from: data)
+        else { return [:] }
+        return decoded
+    }
+
+    private static func saveAll(_ entries: [String: Entry]) {
+        var entries = entries
+        if entries.count > capacity {
+            let sorted = entries.sorted { $0.value.storedAt > $1.value.storedAt }
+            entries = Dictionary(uniqueKeysWithValues: sorted.prefix(capacity).map { ($0.key, $0.value) })
+        }
+        if let data = try? JSONEncoder().encode(entries) {
+            UserDefaults.standard.set(data, forKey: defaultsKey)
+        }
+    }
+
+    static func entry(for track: Track, quality: AudioQuality) -> Entry? {
+        let key = key(for: track, quality: quality)
+        guard let entry = loadAll()[key] else { return nil }
+        guard Date().timeIntervalSince(entry.storedAt) < lifetime else {
+            remove(for: track, quality: quality)
+            return nil
+        }
+        return entry
+    }
+
+    static func store(_ source: ResolvedAudioSource, for track: Track, quality: AudioQuality) {
+        var entries = loadAll()
+        entries[key(for: track, quality: quality)] = Entry(
+            url: source.url,
+            sourceIDRaw: source.id.rawValue,
+            qualityRaw: source.quality?.rawValue,
+            bitrate: source.bitrate,
+            title: source.title,
+            storedAt: Date()
+        )
+        saveAll(entries)
+    }
+
+    static func remove(for track: Track, quality: AudioQuality) {
+        var entries = loadAll()
+        entries.removeValue(forKey: key(for: track, quality: quality))
+        saveAll(entries)
+    }
+}
