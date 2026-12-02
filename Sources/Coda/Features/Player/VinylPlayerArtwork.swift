@@ -75,7 +75,7 @@ struct VinylArtworkView: View {
                 .clipped()
                 .onAppear { motion.pageWidth = geometry.size.width + discSize * 0.24 }
                 .onChange(of: geometry.size.width) { motion.pageWidth = $0 + discSize * 0.24 }
-                TonearmView(isPlaying: isPlaying, duration: duration,
+                TonearmView(isPlaying: isPlaying && !isBuffering, duration: duration,
                             size: size * tonearmScale, discSize: discSize,
                             center: center,
                             pivotXOffset: size * tonearmPivotXOffset)
@@ -344,7 +344,7 @@ private struct TonearmView: View {
         // lands on the outer groove, and walks to the inner groove
         // just outside the cover as progress advances.
         let fraction = duration > 0 ? clock.progress / duration : 0
-        let restAngle = angle(forRadius: discSize / 2 + size * 0.055)
+        let restAngle = angle(forRadius: discSize / 2 + size * 0.09)
         let startAngle = angle(forRadius: discSize * 0.458)
         let endAngle = angle(forRadius: discSize * 0.325)
         let angle: Double = isPlaying
