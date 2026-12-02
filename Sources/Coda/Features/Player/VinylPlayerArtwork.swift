@@ -107,8 +107,14 @@ struct VinylArtworkView: View {
             // Neighbors render through the same cover view, paused
             // upright, so the swap to the centered spinning cover is
             // pixel-identical (ring, placeholder, text) with no pop.
+            // Button/auto track changes crossfade the cover like the
+            // classic artwork does; swipe changes keep the paging
+            // motion (the incoming disc already shows this cover).
             SpinningCover(image: cover, isPlaying: spinning && isPlaying && !isBuffering, size: discSize,
                           resetID: spinning ? spinResetID : nil)
+                .id(cover.map(ObjectIdentifier.init))
+                .transition(.opacity)
+                .animation(.easeInOut(duration: 0.35), value: cover.map(ObjectIdentifier.init))
             Circle()
                 .fill(Color.black.opacity(0.85))
                 .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
@@ -538,6 +544,12 @@ struct VinylBackgroundView: View {
     var crossfadeOpacity: Double = 0
     var mistActive: Bool = true
     var mistShown: Bool = true
+    /// Button/auto track changes crossfade the backdrop like the
+    /// classic fluid background; the outgoing artwork fades out over
+    /// the incoming one instead of swapping in one frame.
+    @State private var previousArtwork: PlatformImage?
+    @State private var previousOpacity: Double = 0
+    @State private var displayedArtwork: PlatformImage?
 
     var body: some View {
         ZStack {
@@ -555,6 +567,16 @@ struct VinylBackgroundView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
         .ignoresSafeArea()
+        .onChange(of: artwork.map(ObjectIdentifier.init)) { _, _ in
+            guard let displayedArtwork, let artwork, displayedArtwork !== artwork else {
+                displayedArtwork = artwork
+                return
+            }
+            previousArtwork = displayedArtwork
+            displayedArtwork = artwork
+            previousOpacity = 1
+            withAnimation(.easeInOut(duration: 0.35)) { previousOpacity = 0 }
+        }
     }
 
     /// The image rides in an overlay so its fill-scaled layout size can
@@ -566,6 +588,14 @@ struct VinylBackgroundView: View {
                 Image(platformImage: blur > 0 ? BackdropBlurCache.shared.blurred(image) : image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
+            }
+            .overlay {
+                if let previousArtwork, background == "artwork" {
+                    Image(platformImage: blur > 0 ? BackdropBlurCache.shared.blurred(previousArtwork) : previousArtwork)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .opacity(previousOpacity)
+                }
             }
             .overlay {
                 if let crossfadeImage, background == "artwork" {
