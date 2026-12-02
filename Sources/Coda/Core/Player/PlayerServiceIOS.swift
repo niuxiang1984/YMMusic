@@ -2079,7 +2079,13 @@ final class PlayerService: ObservableObject {
             return
         }
         cancelQishuiPrefetch()
-        guard !SettingsManager.shared.alwaysHighestAudioQuality else { queuePrefetcher.update(nil); return }
+        // Beans-style: even at "always highest", resolve the next
+        // tracks' URLs ahead of time so switching plays from cache.
+        if SettingsManager.shared.alwaysHighestAudioQuality {
+            queuePrefetcher.update(nil)
+            prefetchResolvedURLs()
+            return
+        }
         let upcoming = PrefetchLimits().window(nextCandidates().map(\.track))
         guard !upcoming.isEmpty else { queuePrefetcher.update(nil); return }
         let scope = offlineAccountScope
@@ -2092,6 +2098,27 @@ final class PlayerService: ObservableObject {
     private func cancelQishuiPrefetch() {
         qishuiPrefetch?.task.cancel()
         qishuiPrefetch = nil
+    }
+
+    private var urlPrefetchTask: Task<Void, Never>?
+
+    /// Resolve upcoming tracks' stream URLs into the persisted cache
+    /// while the current track plays, so a switch starts instantly.
+    private func prefetchResolvedURLs() {
+        let upcoming = Array(nextCandidates().map(\.track).prefix(2))
+        guard !upcoming.isEmpty else { return }
+        let quality = SettingsManager.shared.preferredPlaybackQuality
+        urlPrefetchTask?.cancel()
+        urlPrefetchTask = Task { @MainActor in
+            for track in upcoming {
+                if Task.isCancelled { return }
+                if ResolvedURLCache.entry(for: track, quality: quality) != nil { continue }
+                let resolution = await UnblockResolver.resolve(track, quality: quality, purpose: .prefetch)
+                if let source = resolution.source {
+                    ResolvedURLCache.store(source, for: track, quality: quality)
+                }
+            }
+        }
     }
 
     /// A downloaded copy of the track. Online it must match the chosen quality
