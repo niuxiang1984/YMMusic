@@ -822,6 +822,13 @@ struct NowPlayingView: View {
                             if player.currentTrack?.id == target.id, artworkImage != nil { break }
                             try? await Task.sleep(nanoseconds: 50_000_000)
                         }
+                        // Fade between identical images: point the
+                        // crossfade at the loaded artwork (already
+                        // blurred for the base layer) so removing it
+                        // cannot shift brightness.
+                        if player.currentTrack?.id == target.id, let artworkImage {
+                            swipeTargetImage = artworkImage
+                        }
                         try? await Task.sleep(nanoseconds: 450_000_000)
                         withAnimation(.easeOut(duration: 0.25)) {
                             swipeMotion.backdropOpacity = 0
