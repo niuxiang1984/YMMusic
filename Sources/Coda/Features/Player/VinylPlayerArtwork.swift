@@ -567,7 +567,7 @@ struct VinylBackgroundView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
         .ignoresSafeArea()
-        .onChange(of: artwork.map(ObjectIdentifier.init)) { _, _ in
+        .onChange(of: artwork.map(ObjectIdentifier.init)) { _ in
             guard let currentDisplayed = displayedArtwork, let artwork, currentDisplayed !== artwork else {
                 displayedArtwork = artwork
                 return
