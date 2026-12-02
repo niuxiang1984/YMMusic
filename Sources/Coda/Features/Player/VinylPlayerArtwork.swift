@@ -344,7 +344,7 @@ private struct TonearmView: View {
         // lands on the outer groove, and walks to the inner groove
         // just outside the cover as progress advances.
         let fraction = duration > 0 ? clock.progress / duration : 0
-        let restAngle = angle(forRadius: discSize / 2 + size * 0.09)
+        let restAngle = angle(forRadius: discSize / 2 + size * 0.055)
         let startAngle = angle(forRadius: discSize * 0.458)
         let endAngle = angle(forRadius: discSize * 0.325)
         let angle: Double = isPlaying
