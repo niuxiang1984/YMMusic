@@ -408,8 +408,11 @@ private struct WhiteFlowingLight: View {
     @State private var startDate: Date?
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion || !visible)) { context in
-            let t = visible && !reduceMotion ? max(0, context.date.timeIntervalSince(startDate ?? context.date)) : 0
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion || startDate == nil)) { context in
+            // Keep the mist phase running through the fade-out so the
+            // blobs do not snap back to their start positions (which
+            // read as a background brightness jump after a swipe).
+            let t = !reduceMotion ? max(0, context.date.timeIntervalSince(startDate ?? context.date)) : 0
             GeometryReader { geo in
                 ZStack {
                     mist(t: t, size: geo.size, speed: 0.38, phase: 0.6, opacity: 0.22)
@@ -428,6 +431,8 @@ private struct WhiteFlowingLight: View {
                 visible = true
             } else {
                 visible = false
+                try? await Task.sleep(nanoseconds: 850_000_000)
+                guard !Task.isCancelled else { return }
                 startDate = nil
             }
         }
