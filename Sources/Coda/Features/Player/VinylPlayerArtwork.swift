@@ -75,9 +75,13 @@ struct VinylArtworkView: View {
                 .clipped()
                 .onAppear { motion.pageWidth = geometry.size.width + discSize * 0.24 }
                 .onChange(of: geometry.size.width) { motion.pageWidth = $0 + discSize * 0.24 }
+                // The ZStack takes the padded container's size, so the
+                // tonearm must use the padded center too; the plain
+                // center shifted the whole arm up-left by clipPad and
+                // parked the needle on the disc.
                 TonearmView(isPlaying: isPlaying && !isBuffering, duration: duration,
                             size: size * tonearmScale, discSize: discSize,
-                            center: center,
+                            center: clipCenter,
                             pivotXOffset: size * tonearmPivotXOffset)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
