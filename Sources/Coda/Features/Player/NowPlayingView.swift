@@ -64,6 +64,11 @@ struct NowPlayingView: View {
     @AppStorage("playerKeepScreenAwake") private var keepScreenAwake = false
     @State private var loadedArtwork = CachedImageState()
     @State private var loadedArtworkColors: ArtworkColors = .fallback
+    /// False from track change until the palette extraction lands;
+    /// the classic backdrop is palette-driven, so fading the swipe
+    /// overlay before this is true exposes the dark fallback colors
+    /// for a frame (the classic-mode black flash).
+    @State private var artworkColorsReady = false
     @State private var customCoverLoadedImage: PlatformImage?
     @State private var customCoverLoadedKey = ""
     @State private var portraitLyricsEntrancePresented = true
@@ -301,6 +306,7 @@ struct NowPlayingView: View {
 
     private func loadArtwork() async {
         loadedArtworkColors = .fallback
+        artworkColorsReady = false
         guard let urlString = player.currentTrack?.album.picUrl,
               let url = currentArtworkURL else {
             loadedArtwork = CachedImageState()
@@ -319,7 +325,10 @@ struct NowPlayingView: View {
         Task.detached(priority: .userInitiated) {
             let colors = ArtworkPalette.extract(from: image, cacheKey: cacheKey)
             await MainActor.run {
-                if currentArtworkURL == url { loadedArtworkColors = colors }
+                if currentArtworkURL == url {
+                    loadedArtworkColors = colors
+                    artworkColorsReady = true
+                }
             }
         }
     }
@@ -819,7 +828,7 @@ struct NowPlayingView: View {
                         // the same artwork; fading earlier exposes the
                         // fallback backdrop for a frame and reads as a flash.
                         for _ in 0..<40 {
-                            if player.currentTrack?.id == target.id, artworkImage != nil { break }
+                            if player.currentTrack?.id == target.id, artworkImage != nil, artworkColorsReady { break }
                             try? await Task.sleep(nanoseconds: 50_000_000)
                         }
                         // Fade between identical images: point the
