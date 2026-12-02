@@ -20,16 +20,19 @@ enum UnblockResolver {
     }
 
     static let sourceTimeout: TimeInterval = 8
-    static let totalTimeout: TimeInterval = 15
+    /// Imported LX scripts get longer: a script call may take 15 s and
+    /// tier step-down makes several calls; the shared 8 s cap cut
+    /// custom resolves off before they could answer.
+    static let customTimeout: TimeInterval = 25
+    static let totalTimeout: TimeInterval = 30
     /// Qishui runs after the others and needs time to fetch and decrypt.
     static let qishuiTimeout: TimeInterval = 20
 
     private static let log = Logger(subsystem: "com.yimi.music", category: "audio-source")
-    // Built-in unblock sources removed at the user's request: only
-    // imported LX sources resolve cross-platform streams now.
     private static let parallelSources: [any UnblockSource] = [
-        CustomUnblockSource(),
+        CustomUnblockSource(), NeteaseUnblockSource(), QQUnblockSource(), KugouUnblockSource(),
     ]
+    private static let lastSource: any UnblockSource = QishuiUnblockSource()
 
     static func resolve(
         _ track: Track,
@@ -54,12 +57,18 @@ enum UnblockResolver {
             }
         }
 
-        return Resolution(source: nil, attemptedSources: attempted)
+        guard purpose == .playback, lastSource.id != origin, !excluded.contains(lastSource.id),
+              !Task.isCancelled, await lastSource.isAvailable()
+        else { return Resolution(source: nil, attemptedSources: attempted) }
+        attempted.insert(lastSource.id)
+        let stream = await attempt(lastSource, query: query, quality: quality, timeout: qishuiTimeout)
+        return Resolution(source: stream.map { ResolvedAudioSource(id: lastSource.id, url: $0.url, quality: $0.quality, bitrate: $0.bitrate, title: $0.title) },
+                          attemptedSources: attempted)
     }
 
     /// The tiers the source serving a gray track offers, for the quality menu.
     static func qualityOptions(for track: Track, source id: AudioSourceID) async -> [AudioQualityOption] {
-        guard let source = parallelSources.first(where: { $0.id == id }) else { return [] }
+        guard let source = (parallelSources + [lastSource]).first(where: { $0.id == id }) else { return [] }
         let options = (try? await source.qualityOptions(UnblockQuery(track: track))) ?? []
         return AudioQualityOption.unified(options)
     }
@@ -87,7 +96,7 @@ enum UnblockResolver {
         await withTaskGroup(of: Event.self) { group in
             for (index, source) in sources.enumerated() {
                 group.addTask {
-                    .finished(index, await attempt(source, query: query, quality: quality, timeout: sourceTimeout))
+                    .finished(index, await attempt(source, query: query, quality: quality, timeout: source.id.isImported ? customTimeout : sourceTimeout))
                 }
             }
             group.addTask {
