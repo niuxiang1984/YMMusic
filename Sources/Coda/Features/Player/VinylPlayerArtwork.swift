@@ -568,11 +568,11 @@ struct VinylBackgroundView: View {
         .clipped()
         .ignoresSafeArea()
         .onChange(of: artwork.map(ObjectIdentifier.init)) { _, _ in
-            guard let displayedArtwork, let artwork, displayedArtwork !== artwork else {
+            guard let currentDisplayed = displayedArtwork, let artwork, currentDisplayed !== artwork else {
                 displayedArtwork = artwork
                 return
             }
-            previousArtwork = displayedArtwork
+            previousArtwork = currentDisplayed
             displayedArtwork = artwork
             previousOpacity = 1
             withAnimation(.easeInOut(duration: 0.35)) { previousOpacity = 0 }

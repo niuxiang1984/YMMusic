@@ -2539,7 +2539,7 @@ enum ResolvedURLCache {
     private static let capacity = 200
 
     private static func key(for track: Track, quality: AudioQuality) -> String {
-        "\(track.provider.rawValue)|\(track.id)|\(quality.rawValue)"
+        "\(UnblockQuery(track: track).origin.rawValue)|\(track.id)|\(quality.rawValue)"
     }
 
     private static func loadAll() -> [String: Entry] {
@@ -2618,7 +2618,7 @@ extension PlayerService {
             prepare: { tap, _, processingFormat in
                 let context = Unmanaged<SpectrumTapContext>
                     .fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
-                context.format = AVAudioFormat(cmAudioFormatDescription: processingFormat)
+                context.format = AVAudioFormat(streamDescription: processingFormat)
             },
             unprepare: { _ in },
             process: { tap, numberFrames, _, bufferListInOut, numberFramesOut, _ in
