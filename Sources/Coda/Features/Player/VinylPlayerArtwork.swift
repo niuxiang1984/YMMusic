@@ -58,20 +58,23 @@ struct VinylArtworkView: View {
                 // disc and shadow sizes stay unchanged.
                 let clipPad = discSize * 0.12
                 let clipCenter = CGPoint(x: center.x + clipPad, y: center.y + clipPad)
+                // Neighbors sit one full clip width away so no disc
+                // edge peeks into the expanded clip region at rest.
+                let pageWidth = geometry.size.width + clipPad * 2
                 ZStack {
                     discUnit(previousImage, discSize: discSize, spinning: true)
-                        .position(x: clipCenter.x - geometry.size.width, y: clipCenter.y)
+                        .position(x: clipCenter.x - pageWidth, y: clipCenter.y)
                     discUnit(image, discSize: discSize, spinning: true)
                         .position(x: clipCenter.x, y: clipCenter.y)
                     discUnit(nextImage, discSize: discSize, spinning: true)
-                        .position(x: clipCenter.x + geometry.size.width, y: clipCenter.y)
+                        .position(x: clipCenter.x + pageWidth, y: clipCenter.y)
                 }
                 .frame(width: geometry.size.width + clipPad * 2,
                        height: geometry.size.height + clipPad * 2)
                 .offset(x: motion.offsetX)
                 .clipped()
-                .onAppear { motion.pageWidth = geometry.size.width }
-                .onChange(of: geometry.size.width) { motion.pageWidth = $0 }
+                .onAppear { motion.pageWidth = geometry.size.width + discSize * 0.24 }
+                .onChange(of: geometry.size.width) { motion.pageWidth = $0 + discSize * 0.24 }
                 TonearmView(isPlaying: isPlaying, duration: duration,
                             size: size * tonearmScale, discSize: discSize,
                             center: center,
