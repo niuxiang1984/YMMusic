@@ -25,52 +25,77 @@ struct CustomUnblockSource: UnblockSource {
 
     func resolve(_ query: UnblockQuery, quality: AudioQuality) async throws -> UnblockStream? {
         let ids = await CustomSourceStore.shared.enabledSources.map(\.id)
-        var lastError: Error?
         // A script may quietly serve a lower tier than asked (320k for a
-        // flac24bit request). Try every source and platform and keep the
-        // stream whose probed tier is highest, instead of the first hit.
+        // flac24bit request). Scripts run in parallel (each owns its
+        // runtime) and the first stream reaching the wanted tier wins;
+        // otherwise the highest probed tier across scripts is kept.
+        // Serial probing made first plays wait seconds per script.
         var best: UnblockStream?
-        for sourceID in ids {
-            try Task.checkCancellation()
-            let runtime: LXScriptRuntime
-            let capabilities: LXScriptRuntime.Capabilities
-            do {
-                (runtime, capabilities) = try await CustomSourceStore.shared.runtime(for: sourceID)
-            } catch {
-                lastError = error
-                continue
-            }
-            for platform in Self.platforms(for: query.origin, declared: capabilities) {
-                try Task.checkCancellation()
-                do {
-                    guard let info = try await Self.musicInfo(platform: platform, query: query,
-                                                              declared: capabilities[platform] ?? []) else { continue }
-                    let token = Self.token(for: quality, declared: capabilities[platform] ?? [])
-                    let address = try await runtime.musicURL(platform: platform, quality: token, musicInfo: info)
-                    if let stream = await Self.stream(address, durationMS: query.durationMS) {
-                        if Self.isBetter(stream, than: best, wanted: quality) { best = stream }
-                        if Self.reachesTarget(stream, wanted: quality) { return stream }
-                        // Fast start: a lossless-or-better stream from the
-                        // song's own platform plays now instead of hunting
-                        // other platforms for a possibly higher tier.
-                        if platform == Self.platforms(for: query.origin, declared: capabilities).first,
-                           let actual = stream.quality,
-                           let actualRank = AudioQuality.allCases.firstIndex(of: actual),
-                           let losslessRank = AudioQuality.allCases.firstIndex(of: .lossless),
-                           let wantedRank = AudioQuality.allCases.firstIndex(of: quality),
-                           actualRank >= losslessRank, actualRank <= wantedRank {
-                            return stream
-                        }
+        var lastError: Error?
+        await withTaskGroup(of: (UnblockStream?, Error?).self) { group in
+            for sourceID in ids {
+                group.addTask {
+                    do {
+                        return (try await Self.resolveScript(sourceID, query: query, quality: quality), nil)
+                    } catch {
+                        return (nil, error)
                     }
-                } catch is CancellationError {
-                    throw CancellationError()
-                } catch {
+                }
+            }
+            for await (stream, error) in group {
+                if let stream {
+                    if Self.isBetter(stream, than: best, wanted: quality) { best = stream }
+                    if Self.reachesTarget(stream, wanted: quality) {
+                        group.cancelAll()
+                        return
+                    }
+                } else if let error {
                     lastError = error
                 }
             }
         }
+        try Task.checkCancellation()
         if let best { return best }
         // An error means "try again later"; only a clean miss is remembered.
+        if let lastError { throw lastError }
+        return nil
+    }
+
+    private static func resolveScript(_ sourceID: String, query: UnblockQuery,
+                                      quality: AudioQuality) async throws -> UnblockStream? {
+        let (runtime, capabilities) = try await CustomSourceStore.shared.runtime(for: sourceID)
+        var best: UnblockStream?
+        var lastError: Error?
+        let platforms = Self.platforms(for: query.origin, declared: capabilities)
+        for platform in platforms {
+            try Task.checkCancellation()
+            do {
+                guard let info = try await Self.musicInfo(platform: platform, query: query,
+                                                          declared: capabilities[platform] ?? []) else { continue }
+                let token = Self.token(for: quality, declared: capabilities[platform] ?? [])
+                let address = try await runtime.musicURL(platform: platform, quality: token, musicInfo: info)
+                if let stream = await Self.stream(address, durationMS: query.durationMS) {
+                    if Self.isBetter(stream, than: best, wanted: quality) { best = stream }
+                    if Self.reachesTarget(stream, wanted: quality) { return stream }
+                    // Fast start: a lossless-or-better stream from the
+                    // song's own platform plays now instead of hunting
+                    // other platforms for a possibly higher tier.
+                    if platform == platforms.first,
+                       let actual = stream.quality,
+                       let actualRank = AudioQuality.allCases.firstIndex(of: actual),
+                       let losslessRank = AudioQuality.allCases.firstIndex(of: .lossless),
+                       let wantedRank = AudioQuality.allCases.firstIndex(of: quality),
+                       actualRank >= losslessRank, actualRank <= wantedRank {
+                        return stream
+                    }
+                }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                lastError = error
+            }
+        }
+        if let best { return best }
         if let lastError { throw lastError }
         return nil
     }

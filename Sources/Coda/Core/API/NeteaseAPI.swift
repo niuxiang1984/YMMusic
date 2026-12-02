@@ -890,6 +890,11 @@ enum NeteaseAPI {
                     let verified: AudioQuality?
                     if AudioQualityCheck.isLossy(codec) {
                         verified = AudioQualityCheck.lossyTier(bitrate: bitrate) ?? .standard
+                    } else if forPlayback {
+                        // Probing the media header costs a network round
+                        // trip before the first sound; playback trusts
+                        // the reported tier (downloads still verify).
+                        verified = reported
                     } else {
                         verified = await client.playbackMediaTier(url: address, bitrate: bitrate)
                     }

@@ -406,17 +406,21 @@ private struct TonearmView: View {
 
 /// Faint white flowing light drifting over the blurred player backdrop.
 private struct WhiteFlowingLight: View {
+    /// Motion gate: false freezes the mists in place (swipe, settle).
     let active: Bool
+    /// Visibility gate: false fades the mists out (paused).
+    var shown: Bool = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var visible = false
-    @State private var startDate: Date?
+    @State private var appeared = false
+    @State private var accumulated: Double = 0
+    @State private var activeSince: Date?
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion || startDate == nil)) { context in
-            // Keep the mist phase running through the fade-out so the
-            // blobs do not snap back to their start positions (which
-            // read as a background brightness jump after a swipe).
-            let t = !reduceMotion ? max(0, context.date.timeIntervalSince(startDate ?? context.date)) : 0
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion || activeSince == nil)) { context in
+            // The phase only advances while active, and the mists stay
+            // visible frozen through a swipe: fading them out mid-swipe
+            // darkened the backdrop as the disc landed.
+            let t = !reduceMotion ? accumulated + (activeSince.map { context.date.timeIntervalSince($0) } ?? 0) : 0
             GeometryReader { geo in
                 ZStack {
                     mist(t: t, size: geo.size, speed: 0.38, phase: 0.6, opacity: 0.22)
@@ -424,20 +428,18 @@ private struct WhiteFlowingLight: View {
                 }
             }
         }
-        .opacity(visible ? 1 : 0)
-        .animation(.easeInOut(duration: 0.8), value: visible)
+        .opacity(appeared && shown ? 1 : 0)
+        .animation(.easeInOut(duration: 0.8), value: appeared && shown)
         .allowsHitTesting(false)
         .task(id: active) {
             if active {
                 try? await Task.sleep(nanoseconds: 350_000_000)
                 guard !Task.isCancelled else { return }
-                startDate = Date()
-                visible = true
-            } else {
-                visible = false
-                try? await Task.sleep(nanoseconds: 850_000_000)
-                guard !Task.isCancelled else { return }
-                startDate = nil
+                if activeSince == nil { activeSince = Date() }
+                appeared = true
+            } else if let since = activeSince {
+                accumulated += Date().timeIntervalSince(since)
+                activeSince = nil
             }
         }
     }
@@ -535,6 +537,7 @@ struct VinylBackgroundView: View {
     var crossfadeImage: PlatformImage?
     var crossfadeOpacity: Double = 0
     var mistActive: Bool = true
+    var mistShown: Bool = true
 
     var body: some View {
         ZStack {
@@ -572,7 +575,7 @@ struct VinylBackgroundView: View {
                         .opacity(crossfadeOpacity)
                 }
             }
-            .overlay { ZStack { tintOverlay; WhiteFlowingLight(active: mistActive) } }
+            .overlay { ZStack { tintOverlay; WhiteFlowingLight(active: mistActive, shown: mistShown) } }
             .clipped()
     }
 

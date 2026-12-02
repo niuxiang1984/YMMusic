@@ -290,7 +290,7 @@ struct NowPlayingView: View {
         if playerStyle == "vinyl" {
             VinylSwipeBackdrop(artwork: artworkImage,
                                crossfadeImage: playerBackgroundMode == "artwork" ? swipeTargetImage : nil,
-                               mistActive: player.isPlaying && !player.isBuffering && !swipeTrackAnimating,
+                               mistActive: player.isPlaying,
                                motion: swipeMotion)
         } else {
             NowPlayingFluidBackground(artwork: artworkImage, artworkKey: player.currentTrack?.album.picUrl,
@@ -3114,7 +3114,8 @@ private struct VinylSwipeBackdrop: View {
         VinylBackgroundView(artwork: artwork,
                             crossfadeImage: crossfadeImage,
                             crossfadeOpacity: motion.backdropOpacity,
-                            mistActive: mistActive && motion.offsetX == 0 && motion.backdropOpacity == 0)
+                            mistActive: mistActive && motion.offsetX == 0 && motion.backdropOpacity == 0,
+                            mistShown: mistActive)
     }
 }
 #endif
