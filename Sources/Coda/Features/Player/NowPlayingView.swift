@@ -925,8 +925,10 @@ struct NowPlayingView: View {
             .accessibilityLabel("打开专辑：\(album.name)")
             .accessibilityIdentifier(expanded ? "portraitLargeArtwork" : "portraitSmallArtwork")
         } else {
+            // Keep the artwork area hit-testable so the swipe gesture
+            // still receives drags for tracks without an album link.
             Color.clear.frame(width: size, height: size)
-                .allowsHitTesting(false)
+                .contentShape(Rectangle())
                 .accessibilityHidden(true)
         }
     }
