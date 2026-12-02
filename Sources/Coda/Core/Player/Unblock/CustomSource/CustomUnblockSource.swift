@@ -80,7 +80,7 @@ struct CustomUnblockSource: UnblockSource {
                 let topToken = Self.token(for: quality, declared: declared)
                 let topIndex = Self.tokenOrder.firstIndex(of: topToken) ?? Self.tokenOrder.count - 1
                 var stream: UnblockStream?
-                for token in Self.tokenOrder[..<topIndex + 1].reversed() where declared.isEmpty || declared.contains(token) {
+                for token in Self.tokenOrder[...topIndex].reversed() where declared.isEmpty || declared.contains(token) {
                     do {
                         let address = try await runtime.musicURL(platform: platform, quality: token, musicInfo: info)
                         stream = await Self.stream(address, durationMS: query.durationMS)
