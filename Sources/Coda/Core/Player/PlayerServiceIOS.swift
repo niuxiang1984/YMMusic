@@ -1,6 +1,7 @@
 #if os(iOS)
 import Combine
 import AVFoundation
+import MediaToolbox
 import Foundation
 import UIKit
 
@@ -339,6 +340,16 @@ final class PlayerService: ObservableObject {
                                      durationMS: Int?, sourceID: AudioSourceID?) {
         let item = AVPlayerItem(url: url)
         item.preferredForwardBufferDuration = 10
+        // Feed the spectrum analyzer from the system player too, or the
+        // classic fluid background loses its audio-reactive motion.
+        Task { @MainActor in
+            guard let track = try? await item.asset.loadTracks(withMediaType: .audio).first else { return }
+            let parameters = AVMutableAudioMixInputParameters(track: track)
+            parameters.audioTapProcessor = Self.makeSpectrumTap(sink: AudioSpectrum.shared.makeStreamingSink())
+            let mix = AVMutableAudioMix()
+            mix.inputParameters = [parameters]
+            item.audioMix = mix
+        }
         let player = AVPlayer(playerItem: item)
         // Start as soon as the stream can play instead of waiting to
         // accumulate a stall-proof buffer first.
@@ -2578,3 +2589,65 @@ enum ResolvedURLCache {
         saveAll(entries)
     }
 }
+
+#if os(iOS)
+/// MTAudioProcessingTap plumbing that forwards the system player's PCM
+/// to the spectrum analyzer, mirroring what the custom engine's sample
+/// sink does for its own output.
+private final class SpectrumTapContext {
+    let sink: (AVAudioPCMBuffer) -> Void
+    var format: AVAudioFormat?
+
+    init(sink: @escaping (AVAudioPCMBuffer) -> Void) {
+        self.sink = sink
+    }
+}
+
+extension PlayerService {
+    static func makeSpectrumTap(sink: @escaping (AVAudioPCMBuffer) -> Void) -> MTAudioProcessingTap? {
+        var callbacks = MTAudioProcessingTapCallbacks(
+            version: kMTAudioProcessingTapCallbacksVersion_0,
+            clientInfo: Unmanaged.passRetained(SpectrumTapContext(sink: sink)).toOpaque(),
+            init: { _, clientInfo, tapStorageOut in
+                tapStorageOut.pointee = clientInfo
+            },
+            finalize: { tap in
+                let storage = MTAudioProcessingTapGetStorage(tap)
+                Unmanaged<SpectrumTapContext>.fromOpaque(storage).release()
+            },
+            prepare: { tap, _, processingFormat in
+                let context = Unmanaged<SpectrumTapContext>
+                    .fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
+                context.format = AVAudioFormat(cmAudioFormatDescription: processingFormat)
+            },
+            unprepare: { _ in },
+            process: { tap, numberFrames, _, bufferListInOut, numberFramesOut, _ in
+                let status = MTAudioProcessingTapGetSourceAudio(
+                    tap, numberFrames, bufferListInOut, nil, nil, numberFramesOut)
+                guard status == noErr else { return }
+                let context = Unmanaged<SpectrumTapContext>
+                    .fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
+                guard let format = context.format,
+                      let buffer = AVAudioPCMBuffer(pcmFormat: format,
+                                                    frameCapacity: AVAudioFrameCount(numberFramesOut.pointee))
+                else { return }
+                buffer.frameLength = AVAudioFrameCount(numberFramesOut.pointee)
+                let source = UnsafeMutableAudioBufferListPointer(bufferListInOut)
+                let destination = UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList)
+                for index in 0..<min(source.count, destination.count) {
+                    if let from = source[index].mData, let to = destination[index].mData {
+                        memcpy(to, from, Int(source[index].mDataByteSize))
+                        destination[index].mDataByteSize = source[index].mDataByteSize
+                    }
+                }
+                context.sink(buffer)
+            }
+        )
+        var tap: MTAudioProcessingTap?
+        let status = MTAudioProcessingTapCreate(
+            kCFAllocatorDefault, &callbacks,
+            MTAudioProcessingTapCreationFlags(kMTAudioProcessingTapCreationFlag_PostEffects), &tap)
+        return status == noErr ? tap : nil
+    }
+}
+#endif
