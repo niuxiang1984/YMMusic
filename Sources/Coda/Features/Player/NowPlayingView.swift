@@ -1243,7 +1243,7 @@ struct NowPlayingView: View {
                 if isVinyl {
                     VinylArtworkView(image: vinylArtworkImage, isPlaying: player.isPlaying,
                                      duration: player.duration,
-                                     discScale: 0.90, verticalOffset: 0, tonearmScale: 0.87, tonearmPivotXOffset: 0.04,
+                                     discScale: 0.935, verticalOffset: 0, tonearmScale: 0.87, tonearmPivotXOffset: 0.04,
                                      motion: swipeMotion,
                                      previousImage: swipePrevImage, nextImage: swipeNextImage,
                                      spinResetID: player.currentTrack?.id, isBuffering: player.isBuffering)

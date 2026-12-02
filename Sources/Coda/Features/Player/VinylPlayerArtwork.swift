@@ -53,15 +53,21 @@ struct VinylArtworkView: View {
                 // and read as a hitch. The shadow is a radial gradient
                 // (a live blur re-renders every frame while sliding),
                 // kept as dark as the original blurred ellipse.
+                // The clip region extends past the artwork column so
+                // the disc shadow is never cut at the column edge;
+                // disc and shadow sizes stay unchanged.
+                let clipPad = discSize * 0.12
+                let clipCenter = CGPoint(x: center.x + clipPad, y: center.y + clipPad)
                 ZStack {
                     discUnit(previousImage, discSize: discSize, spinning: true)
-                        .position(x: center.x - geometry.size.width, y: center.y)
+                        .position(x: clipCenter.x - geometry.size.width, y: clipCenter.y)
                     discUnit(image, discSize: discSize, spinning: true)
-                        .position(x: center.x, y: center.y)
+                        .position(x: clipCenter.x, y: clipCenter.y)
                     discUnit(nextImage, discSize: discSize, spinning: true)
-                        .position(x: center.x + geometry.size.width, y: center.y)
+                        .position(x: clipCenter.x + geometry.size.width, y: clipCenter.y)
                 }
-                .frame(width: geometry.size.width, height: geometry.size.height)
+                .frame(width: geometry.size.width + clipPad * 2,
+                       height: geometry.size.height + clipPad * 2)
                 .offset(x: motion.offsetX)
                 .clipped()
                 .onAppear { motion.pageWidth = geometry.size.width }
