@@ -89,6 +89,7 @@ struct NowPlayingView: View {
     @State private var swipeTarget: Track?
     @State private var swipeTargetImage: PlatformImage?
     @State private var swipeTargetColors: ArtworkColors = .fallback
+    @State private var swipeTargetColorsReady = false
     @AppStorage("playerBackground") private var playerBackgroundMode = "artwork"
     @State private var suppressArtworkAlbumTap = false
     @State private var portraitControlsHeight: CGFloat = 320
@@ -273,7 +274,7 @@ struct NowPlayingView: View {
         ZStack {
             baseBackdrop
             #if os(iOS)
-            if playerStyle != "vinyl", let swipeTargetImage {
+            if playerStyle != "vinyl", let swipeTargetImage, swipeTargetColorsReady {
                 NowPlayingFluidBackground(artwork: swipeTargetImage,
                                           artworkKey: swipeTarget?.album.picUrl,
                                           colors: swipeTargetColors, playing: player.isPlaying)
@@ -916,6 +917,7 @@ struct NowPlayingView: View {
         guard swipeTarget?.id != track.id else { return }
         swipeTarget = track
         swipeTargetImage = nil
+        swipeTargetColorsReady = false
         Task { @MainActor in
             let image = await swipeCoverImage(for: track)
             if swipeTarget?.id == track.id {
@@ -928,6 +930,7 @@ struct NowPlayingView: View {
                     }.value
                     if swipeTarget?.id == track.id {
                         swipeTargetColors = colors
+                        swipeTargetColorsReady = true
                     }
                 }
             }

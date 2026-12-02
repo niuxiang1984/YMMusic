@@ -114,7 +114,7 @@ struct VinylArtworkView: View {
                           resetID: spinning ? spinResetID : nil)
                 .id(cover.map(ObjectIdentifier.init))
                 .transition(.opacity)
-                .animation(.easeInOut(duration: 0.35), value: cover.map(ObjectIdentifier.init))
+                .animation(.easeInOut(duration: 0.5), value: cover.map(ObjectIdentifier.init))
             Circle()
                 .fill(Color.black.opacity(0.85))
                 .overlay(Circle().stroke(Color.white.opacity(0.7), lineWidth: 1.5))
@@ -297,7 +297,11 @@ private final class SpinningCoverView: UIView {
                 animation.duration = 10
                 animation.repeatCount = .infinity
                 animation.timingFunction = CAMediaTimingFunction(name: .linear)
-                animation.beginTime = 0
+                // Phase locked to the media clock, so a recreated cover
+                // (crossfade identity change) continues the previous
+                // cover's angle instead of restarting upright.
+                let now = layer.convertTime(CACurrentMediaTime(), from: nil)
+                animation.beginTime = now - CACurrentMediaTime().truncatingRemainder(dividingBy: 10)
                 layer.add(animation, forKey: "spin")
             }
             isSpinning = true
@@ -556,8 +560,8 @@ struct VinylBackgroundView: View {
             Color(uiColor: .systemBackground)
             if background == "custom", let custom = customImage {
                 backdropImage(custom, blur: 0)
-            } else if background != "theme", let artwork {
-                backdropImage(artwork, blur: 72)
+            } else if background != "theme", let shownArtwork = displayedArtwork ?? artwork {
+                backdropImage(shownArtwork, blur: 72)
             } else if background != "theme", let crossfadeImage {
                 backdropImage(crossfadeImage, blur: 72)
             } else if artwork == nil {
@@ -568,14 +572,20 @@ struct VinylBackgroundView: View {
         .clipped()
         .ignoresSafeArea()
         .onChange(of: artwork.map(ObjectIdentifier.init)) { _ in
-            guard let currentDisplayed = displayedArtwork, let artwork, currentDisplayed !== artwork else {
+            // Keep the outgoing artwork while the next loads (artwork
+            // goes nil first), and let the swipe crossfade own the
+            // transition during a swipe (crossfadeOpacity > 0) so the
+            // two fades never stack into a brightness dip.
+            guard let artwork else { return }
+            guard let currentDisplayed = displayedArtwork, currentDisplayed !== artwork else {
                 displayedArtwork = artwork
                 return
             }
-            previousArtwork = currentDisplayed
             displayedArtwork = artwork
+            guard crossfadeOpacity == 0 else { return }
+            previousArtwork = currentDisplayed
             previousOpacity = 1
-            withAnimation(.easeInOut(duration: 0.35)) { previousOpacity = 0 }
+            withAnimation(.easeInOut(duration: 0.5)) { previousOpacity = 0 }
         }
     }
 

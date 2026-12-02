@@ -72,9 +72,27 @@ struct CustomUnblockSource: UnblockSource {
             do {
                 guard let info = try await Self.musicInfo(platform: platform, query: query,
                                                           declared: capabilities[platform] ?? []) else { continue }
-                let token = Self.token(for: quality, declared: capabilities[platform] ?? [])
-                let address = try await runtime.musicURL(platform: platform, quality: token, musicInfo: info)
-                if let stream = await Self.stream(address, durationMS: query.durationMS) {
+                // A script may declare a tier it cannot actually serve
+                // for this song; step down tier by tier instead of
+                // treating the top-tier failure as a miss (which left
+                // the official trial playing).
+                let declared = capabilities[platform] ?? []
+                let topToken = Self.token(for: quality, declared: declared)
+                let topIndex = Self.tokenOrder.firstIndex(of: topToken) ?? Self.tokenOrder.count - 1
+                var stream: UnblockStream?
+                for token in Self.tokenOrder[..<topIndex + 1].reversed() where declared.isEmpty || declared.contains(token) {
+                    do {
+                        let address = try await runtime.musicURL(platform: platform, quality: token, musicInfo: info)
+                        stream = await Self.stream(address, durationMS: query.durationMS)
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        lastError = error
+                        stream = nil
+                    }
+                    if stream != nil { break }
+                }
+                if let stream {
                     if Self.isBetter(stream, than: best, wanted: quality) { best = stream }
                     if Self.reachesTarget(stream, wanted: quality) { return stream }
                     // Fast start: a lossless-or-better stream from the
