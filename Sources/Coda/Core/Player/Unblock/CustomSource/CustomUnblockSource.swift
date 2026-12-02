@@ -78,9 +78,12 @@ struct CustomUnblockSource: UnblockSource {
                 // the official trial playing).
                 let declared = capabilities[platform] ?? []
                 let topToken = Self.token(for: quality, declared: declared)
-                let topIndex = Self.tokenOrder.firstIndex(of: topToken) ?? Self.tokenOrder.count - 1
+                // Beans-style: one call at the wanted tier (scripts
+                // downgrade internally); only a couple of step-downs
+                // when the declared top tier cannot be served.
+                let stepTokens = [topToken, "320k", "128k"].filter { declared.isEmpty || declared.contains($0) }
                 var stream: UnblockStream?
-                for token in Self.tokenOrder[...topIndex].reversed() where declared.isEmpty || declared.contains(token) {
+                for token in stepTokens {
                     do {
                         let address = try await runtime.musicURL(platform: platform, quality: token, musicInfo: info)
                         stream = await Self.stream(address, durationMS: query.durationMS)
@@ -95,15 +98,11 @@ struct CustomUnblockSource: UnblockSource {
                 if let stream {
                     if Self.isBetter(stream, than: best, wanted: quality) { best = stream }
                     if Self.reachesTarget(stream, wanted: quality) { return stream }
-                    // Fast start: a lossless-or-better stream from the
-                    // song's own platform plays now instead of hunting
-                    // other platforms for a possibly higher tier.
-                    if platform == platforms.first,
-                       let actual = stream.quality,
-                       let actualRank = AudioQuality.allCases.firstIndex(of: actual),
-                       let losslessRank = AudioQuality.allCases.firstIndex(of: .lossless),
-                       let wantedRank = AudioQuality.allCases.firstIndex(of: quality),
-                       actualRank >= losslessRank, actualRank <= wantedRank {
+                    // Beans-style: the song's own platform answers with
+                    // its own ID directly; accept its stream at once
+                    // (platform downgrade) instead of hunting other
+                    // platforms by search for a possibly higher tier.
+                    if platform == platforms.first {
                         return stream
                     }
                 }
