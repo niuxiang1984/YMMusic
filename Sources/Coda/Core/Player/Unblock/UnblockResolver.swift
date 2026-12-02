@@ -38,7 +38,9 @@ enum UnblockResolver {
     ) async -> Resolution {
         let query = UnblockQuery(track: track)
         let origin = AudioSourceID(platform: query.origin)
-        let usable = parallelSources.filter { $0.id != origin && !excluded.contains($0.id) }
+        // NetEase stays usable for its own tracks: its parse fallback
+        // serves full streams where the official endpoint trials.
+        let usable = parallelSources.filter { ($0.id != origin || $0.id == .netease) && !excluded.contains($0.id) }
         let ordered = await order(usable)
 
         var attempted = Set<AudioSourceID>()

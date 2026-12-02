@@ -564,7 +564,7 @@ struct VinylBackgroundView: View {
             Color(uiColor: .systemBackground)
             if background == "custom", let custom = customImage {
                 backdropImage(custom, blur: 0)
-            } else if background != "theme", let shownArtwork = displayedArtwork ?? artwork {
+            } else if background != "theme", let shownArtwork = artwork ?? displayedArtwork {
                 backdropImage(shownArtwork, blur: 72)
             } else if background != "theme", let crossfadeImage {
                 backdropImage(crossfadeImage, blur: 72)

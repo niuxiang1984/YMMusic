@@ -123,7 +123,7 @@ struct NeteaseUnblockSource: UnblockSource {
               stream.code == nil || stream.code == 200,
               stream.freeTrialInfo == nil,
               let address = stream.url
-        else { return nil }
+        else { return await Self.parseStream(songID: songID, query: query, quality: quality) }
         let secureAddress = address.replacingOccurrences(of: "http://", with: "https://")
         guard let url = URL(string: secureAddress) else { return nil }
         var served = stream.resolvedAudioQuality
@@ -137,6 +137,45 @@ struct NeteaseUnblockSource: UnblockSource {
                                             byteCount: Double(stream.size), durationSeconds: Double(stream.time) / 1000)
         }
         return UnblockStream(url: url, quality: served, bitrate: stream.br > 0 ? stream.br : nil, title: title)
+    }
+
+    /// The official endpoint answers VIP songs with a trial for
+    /// non-member sessions; the public parse service returns the full
+    /// stream (the same route the TVBox crawler uses).
+    private static func parseStream(songID: Int, query: UnblockQuery, quality: AudioQuality) async -> UnblockStream? {
+        let brs: [Int] = switch quality {
+        case .standard: [128]
+        case .higher: [192, 128]
+        case .exhigh: [320, 192]
+        default: [999, 320]
+        }
+        for br in brs {
+            var components = URLComponents(string: "https://music-api.gdstudio.xyz/api.php")!
+            components.queryItems = [
+                URLQueryItem(name: "use_xbridge3", value: "true"),
+                URLQueryItem(name: "loader_name", value: "forest"),
+                URLQueryItem(name: "need_sec_link", value: "1"),
+                URLQueryItem(name: "sec_link_scene", value: "im"),
+                URLQueryItem(name: "theme", value: "light"),
+                URLQueryItem(name: "types", value: "url"),
+                URLQueryItem(name: "source", value: "netease"),
+                URLQueryItem(name: "id", value: String(songID)),
+                URLQueryItem(name: "br", value: String(br)),
+            ]
+            guard let url = components.url else { continue }
+            var request = URLRequest(url: url, timeoutInterval: 8)
+            request.setValue("https://music.gdstudio.xyz/", forHTTPHeaderField: "Referer")
+            guard let (data, response) = try? await URLSession.shared.data(for: request),
+                  let http = response as? HTTPURLResponse, http.statusCode == 200,
+                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let address = object["url"] as? String, !address.isEmpty
+            else { continue }
+            let secure = address.replacingOccurrences(of: "http://", with: "https://")
+            if let stream = await CustomUnblockSource.stream(secure, durationMS: query.durationMS) {
+                return stream
+            }
+        }
+        return nil
     }
 }
 
