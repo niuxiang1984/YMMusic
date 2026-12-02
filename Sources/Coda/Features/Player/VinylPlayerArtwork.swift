@@ -505,8 +505,12 @@ final class BackdropBlurCache {
 
     private func render(_ image: PlatformImage) -> PlatformImage? {
         guard let cg = image.cgImageForBackdrop else { return nil }
+        // Canonical 512 canvas for every source size: a preview bitmap
+        // blurred at its native 300px darkened differently from the
+        // full-size decode, which stepped the backdrop brightness
+        // when the crossfade handed over to the base layer.
         let maxSide: CGFloat = 512
-        let scale = min(1, maxSide / max(CGFloat(cg.width), CGFloat(cg.height)))
+        let scale = maxSide / max(CGFloat(cg.width), CGFloat(cg.height))
         let size = CGSize(width: max(1, CGFloat(cg.width) * scale), height: max(1, CGFloat(cg.height) * scale))
         let ci = CIImage(cgImage: cg)
             .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
