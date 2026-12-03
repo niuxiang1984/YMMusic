@@ -96,10 +96,10 @@ struct VinylArtworkView: View {
     private func discUnit(_ cover: PlatformImage?, discSize: CGFloat, spinning: Bool) -> some View {
         ZStack {
             Ellipse()
-                .fill(Color.black.opacity(0.6))
+                .fill(Color.black.opacity(0.45))
                 .frame(width: discSize * 0.99, height: discSize * 0.99)
-                .blur(radius: discSize * 0.045)
-                .offset(x: discSize * -0.018, y: discSize * 0.038)
+                .blur(radius: discSize * 0.06)
+                .offset(x: discSize * -0.03, y: discSize * 0.06)
             Image("VinylDisc")
                 .resizable()
                 .scaledToFit()
