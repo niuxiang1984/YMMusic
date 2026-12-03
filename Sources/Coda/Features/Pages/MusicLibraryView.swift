@@ -22,6 +22,7 @@ private struct MusicLibraryContent: View {
     @Environment(\.openDestination) private var openDestination
     @State private var showCreate = false
     @State private var showImport = false
+    @State private var platformFavorites: [Track] = []
     @State private var newPlaylistName = ""
     private let player = PlayerService.shared
     private var phoneLayout = PhonePageLayout()
@@ -32,6 +33,15 @@ private struct MusicLibraryContent: View {
 
     private var playlistCount: Int {
         localPlaylists.playlists.count + createdPlaylists.count
+    }
+
+    private var displayedFavorites: [Track] {
+        var seen = Set<Int>()
+        return (favorites.tracks + platformFavorites).filter { seen.insert($0.id).inserted }
+    }
+
+    private var platformFavoritesTaskID: String {
+        "\(account.provider.rawValue)-\(account.isLoggedIn)-\(account.likedSongsPlaylist?.id ?? 0)-\(account.libraryRevision)-\(account.likedTrackIDs.count)"
     }
 
     var body: some View {
@@ -46,6 +56,7 @@ private struct MusicLibraryContent: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background { HomeBackground(colorScheme: colorScheme) }
+        .task(id: platformFavoritesTaskID) { await loadPlatformFavorites() }
         .panelLargeTitle(String(localized: "音乐库"), leading: true)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -230,17 +241,37 @@ private struct MusicLibraryContent: View {
         .buttonStyle(.plain)
     }
 
+    private func loadPlatformFavorites() async {
+        guard account.isLoggedIn else {
+            platformFavorites = []
+            return
+        }
+        if account.provider == .qq {
+            if let favorites = try? await PlatformMusicAPI.shared.favorites() {
+                platformFavorites = favorites
+            }
+            return
+        }
+        guard let liked = account.likedSongsPlaylist else {
+            platformFavorites = []
+            return
+        }
+        let content = PlaylistContent(playlistID: liked.id)
+        await content.load(summary: liked)
+        platformFavorites = content.orderedTracks.isEmpty ? content.tracks : content.orderedTracks
+    }
+
     private var favoritesSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.component) {
-            Text("收藏歌曲 (\(favorites.tracks.count))")
+            Text("收藏歌曲 (\(displayedFavorites.count))")
                 .font(Font.title3.weight(.bold))
-            if favorites.tracks.isEmpty {
+            if displayedFavorites.isEmpty {
                 Text("还没有收藏的歌曲，点歌曲旁的心形即可收藏，不用登录。")
                     .font(Theme.Typography.body)
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 12)
             } else {
-                ForEach(favorites.tracks) { track in
+                ForEach(displayedFavorites) { track in
                     favoriteRow(track)
                 }
             }
@@ -250,7 +281,7 @@ private struct MusicLibraryContent: View {
     private func favoriteRow(_ track: Track) -> some View {
         HStack(spacing: Theme.Spacing.component) {
             Button {
-                player.play(tracks: favorites.tracks, source: .none, startAt: track)
+                player.play(tracks: displayedFavorites, source: .none, startAt: track)
             } label: {
                 HStack(spacing: Theme.Spacing.component) {
                     TrackCoverImage(track: track, pixelSize: 256)
@@ -280,7 +311,7 @@ private struct MusicLibraryContent: View {
                         }
                     }
                 }
-                Button("取消收藏", role: .destructive) { favorites.remove(track.id) }
+                Button("取消收藏", role: .destructive) { Task { await account.toggleFavorite(track: track) } }
             } label: {
                 Image(systemName: "ellipsis")
                     .frame(width: 36, height: 44)

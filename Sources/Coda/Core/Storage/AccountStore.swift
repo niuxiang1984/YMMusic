@@ -268,6 +268,21 @@ final class AccountStore: ObservableObject {
             NowPlayingManager.shared.refreshLikeState()
             return
         }
+        // The music library lists on-device favorites, so mirror a
+        // successful platform like/unlike there too; otherwise a logged-in
+        // favorite fills the heart but never appears in the library.
+        let desired = !isLiked(track.id)
+        let wasPlatformLiked = likedTrackIDs.contains(track.id)
+        if desired != wasPlatformLiked {
+            await toggleLike(trackID: track.id)
+        }
+        if likedTrackIDs.contains(track.id) == desired,
+           LocalFavoritesStore.shared.contains(track.id) != desired {
+            LocalFavoritesStore.shared.toggle(track)
+            libraryRevision += 1
+            NowPlayingManager.shared.refreshLikeState()
+        }
+        return
         #endif
         await toggleLike(trackID: track.id)
     }
