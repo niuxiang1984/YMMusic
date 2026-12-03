@@ -746,7 +746,7 @@ enum NeteaseAPI {
         private struct Resource: Decodable { let br: Int?; let size: Int64?; let name: String?; let qualityName: String?; let type: String? }
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: Key.self)
-            let fields: [(AudioQuality, String)] = [(.standard, "l"), (.higher, "m"),
+            let fields: [(AudioQuality, String)] = [(.standard, "l"),
                 (.exhigh, "h"), (.lossless, "sq"), (.hires, "hr"),
                 (.jyeffect, "je"), (.sky, "sk"), (.jymaster, "jm")]
             let durationMS = (try? container.decode(Double.self, forKey: Key("dt"))) ?? 0
@@ -809,7 +809,7 @@ enum NeteaseAPI {
         guard id > 0 else { throw MusicProviderError.missingTrack }
         let authentication = client.authenticationFingerprint
         let ranks = AudioQuality.allCases
-        let basic: [AudioQuality] = [.hires, .lossless, .exhigh, .higher, .standard]
+        let basic: [AudioQuality] = [.hires, .lossless, .exhigh, .standard]
         let selectedRank = ranks.firstIndex(of: quality) ?? 0
         let candidates = alwaysHighest ? basic : [quality] + basic.filter { (ranks.firstIndex(of: $0) ?? 0) < selectedRank }
         var best: SongURLData?
@@ -934,7 +934,7 @@ enum NeteaseAPI {
         #if os(iOS)
         // Imported sources keep the same priority for downloads as playback.
         let custom = await UnblockResolver.resolve(
-            track, quality: AudioQuality(rawValue: level) ?? .exhigh,
+            track, quality: AudioQuality.fromRawValue(level) ?? .exhigh,
             excluding: [.netease, .qq, .kugou, .qishui])
         if let source = custom.source {
             return try await genericDownloadResource(url: source.url, track: track, level: level, accountScope: accountScope)
@@ -943,10 +943,10 @@ enum NeteaseAPI {
         // The download endpoints answer one exact tier and fail when it is
         // not offered (jymaster downloads need more than playback does), so
         // step down tier by tier like playback instead of giving up.
-        let requested = AudioQuality(rawValue: level) ?? .exhigh
+        let requested = AudioQuality.fromRawValue(level) ?? .exhigh
         let ranks = AudioQuality.allCases
         let requestedRank = ranks.firstIndex(of: requested) ?? 0
-        let candidates = ([requested] + [AudioQuality.hires, .lossless, .exhigh, .higher, .standard]
+        let candidates = ([requested] + [AudioQuality.hires, .lossless, .exhigh, .standard]
             .filter { (ranks.firstIndex(of: $0) ?? 0) < requestedRank })
         var lastError: Error?
         for candidate in candidates {
@@ -989,7 +989,7 @@ enum NeteaseAPI {
                 return try genericDownloadResource(data: data, url: url, track: track, level: level, accountScope: accountScope)
             }
         }
-        let resolution = await UnblockResolver.resolve(track, quality: AudioQuality(rawValue: level) ?? .exhigh)
+        let resolution = await UnblockResolver.resolve(track, quality: AudioQuality.fromRawValue(level) ?? .exhigh)
         if let source = resolution.source {
             return try await genericDownloadResource(url: source.url, track: track, level: level, accountScope: accountScope)
         }

@@ -226,7 +226,7 @@ final class WebDAVBackupService: ObservableObject {
             MusicProviderContext.shared.activate(provider)
         }
         let settings = SettingsManager.shared
-        if let raw = payload.stringPreferences[SettingsManager.Keys.quality], let quality = AudioQuality(rawValue: raw) {
+        if let raw = payload.stringPreferences[SettingsManager.Keys.quality], let quality = AudioQuality.fromRawValue(raw) {
             settings.audioQuality = quality
         }
         if let raw = payload.stringPreferences[SettingsManager.Keys.annotation], let annotation = LyricsAnnotation(rawValue: raw) {

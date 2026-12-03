@@ -893,7 +893,7 @@ final class PlayerService: ObservableObject {
                 level = data.resolvedAudioQuality?.rawValue ?? data.level
                 qishuiOption = data.qishuiQualityOption
             }
-            let actual = level.flatMap(AudioQuality.init(rawValue:))
+            let actual = AudioQuality.fromRawValue(level)
             if let level, level == servedQuality, external?.id == currentUnblockSourceID, !isTrial {
                 if let actual,
                    !alwaysHighest, actual != quality {

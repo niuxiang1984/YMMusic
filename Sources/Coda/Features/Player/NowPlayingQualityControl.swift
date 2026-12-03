@@ -11,7 +11,7 @@ struct NowPlayingQualityControl: View {
     @State private var failed = false
 
     private var currentQuality: AudioQuality? {
-        player.servedQuality.flatMap(AudioQuality.init(rawValue:))
+        AudioQuality.fromRawValue(player.servedQuality)
     }
 
     private var title: String {
@@ -22,7 +22,7 @@ struct NowPlayingQualityControl: View {
         }
         switch player.audioQualityBadgeState {
         case .quality(let level):
-            return AudioQuality(rawValue: level).map(qualityTitle) ?? String(localized: "音质")
+            return AudioQuality.fromRawValue(level).map(qualityTitle) ?? String(localized: "音质")
         case .externalSource:
             return currentQuality.map(qualityTitle) ?? String(localized: "音质")
         case nil:
@@ -36,7 +36,7 @@ struct NowPlayingQualityControl: View {
 
     private var badgeQuality: AudioQuality? {
         switch player.audioQualityBadgeState {
-        case .quality(let level): return AudioQuality(rawValue: level)
+        case .quality(let level): return AudioQuality.fromRawValue(level)
         case .externalSource: return currentQuality
         case nil: return nil
         }

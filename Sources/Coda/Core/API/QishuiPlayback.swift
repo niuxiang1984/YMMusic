@@ -37,9 +37,9 @@ extension QishuiMusicAPI {
             }
             let name = quality.lowercased()
             if name.contains("highest") { return .exhigh }
-            if name.contains("higher") { return .higher }
+            if name.contains("higher") { return .standard }
             if let bitrate, bitrate >= 256_000 { return .exhigh }
-            if let bitrate, bitrate >= 160_000 { return .higher }
+            if let bitrate, bitrate >= 160_000 { return .standard }
             return .standard
         }
 

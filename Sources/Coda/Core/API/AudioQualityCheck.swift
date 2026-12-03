@@ -10,10 +10,10 @@ enum AudioQualityCheck {
     static func lossyTier(bitrate: Double?, fallback: AudioQuality? = nil) -> AudioQuality? {
         if let bitrate {
             if bitrate <= 128_000 { return .standard }
-            if bitrate <= 192_000 { return .higher }
+            if bitrate <= 192_000 { return .standard }
             return .exhigh
         }
-        if let fallback, [.standard, .higher, .exhigh].contains(fallback) { return fallback }
+        if let fallback, [.standard, .exhigh].contains(fallback.normalized) { return fallback.normalized }
         return nil
     }
 
@@ -70,9 +70,9 @@ enum AudioQualityCheck {
     }
 
     static func localLevel(url: URL, reported: String?) -> String? {
-        guard let reported, let tier = AudioQuality(rawValue: reported),
-              [.lossless, .hires].contains(tier) else { return reported }
-        return localTier(url: url, bitrate: nil, fallback: tier)?.rawValue ?? reported
+        guard let reported, let tier = AudioQuality.fromRawValue(reported) else { return reported }
+        guard [.lossless, .hires].contains(tier) else { return tier.rawValue }
+        return localTier(url: url, bitrate: nil, fallback: tier)?.rawValue ?? tier.rawValue
     }
 
     static func localBitrate(url: URL) -> Int? {

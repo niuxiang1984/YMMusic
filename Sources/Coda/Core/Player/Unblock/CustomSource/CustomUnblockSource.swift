@@ -140,7 +140,7 @@ struct CustomUnblockSource: UnblockSource {
 
     func qualityOptions(_ query: UnblockQuery) async throws -> [AudioQualityOption] {
         var options: [AudioQualityOption] = []
-        for tier: AudioQuality in [.standard, .higher, .exhigh, .lossless, .hires, .jymaster] {
+        for tier: AudioQuality in [.standard, .exhigh, .lossless, .hires, .jymaster] {
             guard let stream = try? await resolve(query, quality: tier), let served = stream.quality,
                   !options.contains(where: { $0.quality == served }) else { continue }
             options.append(.init(quality: served, title: stream.title ?? AudioQualityOption.unifiedTitle(quality: served)))
@@ -169,7 +169,7 @@ struct CustomUnblockSource: UnblockSource {
         let wanted: String
         switch quality {
         case .standard: wanted = "128k"
-        case .higher: wanted = "192k"
+        case .higher: wanted = "128k"
         case .exhigh: wanted = "320k"
         case .lossless: wanted = "flac"
         case .hires: wanted = "hires"

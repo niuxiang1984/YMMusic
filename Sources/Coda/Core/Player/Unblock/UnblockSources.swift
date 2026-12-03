@@ -3,13 +3,14 @@ import Foundation
 /// Basic tiers every platform understands; the NetEase-only effects map to Hi-Res.
 private func basicQuality(_ quality: AudioQuality) -> AudioQuality {
     switch quality {
-    case .standard, .higher, .exhigh, .lossless, .hires: return quality
+    case .standard, .exhigh, .lossless, .hires: return quality
+    case .higher: return .standard
     case .jyeffect, .sky, .jymaster: return .hires
     }
 }
 
 private func providerQuality(_ quality: AudioQuality) -> ProviderAudioQuality {
-    ProviderAudioQuality(rawValue: basicQuality(quality).rawValue) ?? .hires
+    ProviderAudioQuality.fromRawValue(basicQuality(quality).rawValue) ?? .hires
 }
 
 private func candidates(_ songs: [ProviderSong]) -> [UnblockCandidate<ProviderSong>] {
@@ -106,7 +107,7 @@ struct NeteaseUnblockSource: UnblockSource {
     let id = AudioSourceID.netease
 
     func qualityOptions(_ query: UnblockQuery) async throws -> [AudioQualityOption] {
-        await probeTiers(self, query, [.standard, .higher, .exhigh, .lossless, .hires, .jymaster])
+        await probeTiers(self, query, [.standard, .exhigh, .lossless, .hires, .jymaster])
     }
 
     func isAvailable() async -> Bool { true }
@@ -145,7 +146,6 @@ struct NeteaseUnblockSource: UnblockSource {
     private static func parseStream(songID: Int, query: UnblockQuery, quality: AudioQuality) async -> UnblockStream? {
         let brs: [Int] = switch quality {
         case .standard: [128]
-        case .higher: [192, 128]
         case .exhigh: [320, 192]
         default: [999, 320]
         }
@@ -240,7 +240,7 @@ struct KugouUnblockSource: UnblockSource {
         else { return nil }
         // KuGou signs some CDN URLs over HTTP; keep the scheme it gave.
         guard let url = URL(string: result.url) else { return nil }
-        let served = result.quality.flatMap { AudioQuality(rawValue: $0.rawValue) }
+        let served = result.quality.flatMap { AudioQuality.fromRawValue($0.rawValue) }
         return UnblockStream(url: url, quality: served,
                              title: result.title ?? served.map { AudioQualityOption.unifiedTitle(quality: $0) })
     }

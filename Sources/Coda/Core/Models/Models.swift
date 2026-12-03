@@ -366,12 +366,12 @@ struct SongURLData: Decodable, Hashable {
     /// Some URL responses omit `level`; use the returned encoding/bitrate,
     /// never the requested preference, to label the stream in that case.
     var resolvedAudioQuality: AudioQuality? {
-        if let level, let quality = AudioQuality(rawValue: level) { return quality }
+        if let level, let quality = AudioQuality.fromRawValue(level) { return quality }
         if let level, !level.isEmpty { return nil }
         if ["flac", "alac", "wav", "ape"].contains(type?.lowercased() ?? "") { return .lossless }
         guard br > 0 else { return nil }
         if br <= 128_000 { return .standard }
-        if br <= 192_000 { return .higher }
+        if br <= 192_000 { return .standard }
         if br <= 320_000 { return .exhigh }
         return nil
     }
@@ -634,7 +634,7 @@ struct AudioQualityOption: Identifiable, Equatable {
     var id: String { quality.rawValue }
 
     static func qishuiLocal(url: URL, level: String?, duration: TimeInterval) -> Self? {
-        guard let level, let quality = AudioQuality(rawValue: level),
+        guard let level, let quality = AudioQuality.fromRawValue(level),
               let measured = localBitrate(url: url, duration: duration) else { return nil }
         return .init(quality: quality, title: titled(quality.displayName, bitrate: measured.value, estimated: measured.estimated))
     }
@@ -684,7 +684,7 @@ struct AudioQualityOption: Identifiable, Equatable {
         let name: String
         switch quality {
         case .standard: name = "标准"
-        case .higher: name = "更高"
+        case .higher: name = "标准"
         case .exhigh: name = "极高"
         case .lossless: name = "无损"
         case .hires: name = "Hi-Res"
@@ -706,8 +706,13 @@ struct AudioQualityOption: Identifiable, Equatable {
     static func unified(_ options: [AudioQualityOption]) -> [AudioQualityOption] {
         var result: [AudioQualityOption] = []
         for option in options.sorted(by: { (AudioQuality.allCases.firstIndex(of: $0.quality) ?? 0) < (AudioQuality.allCases.firstIndex(of: $1.quality) ?? 0) }) {
-            guard [.standard, .higher, .exhigh, .lossless, .hires, .jymaster].contains(option.quality) else { continue }
-            if !result.contains(where: { $0.quality == option.quality }) { result.append(option) }
+            let quality = option.quality.normalized
+            guard [.standard, .exhigh, .lossless, .hires, .jymaster].contains(quality) else { continue }
+            if !result.contains(where: { $0.quality == quality }) {
+                result.append(option.quality == .higher
+                    ? .init(quality: quality, title: unifiedTitle(quality: quality))
+                    : option)
+            }
         }
         return result
     }

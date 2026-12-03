@@ -12,10 +12,19 @@ enum AudioQuality: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// The 192k tier was removed; legacy stored values and platform
+    /// "higher" levels read as standard.
+    var normalized: AudioQuality { self == .higher ? .standard : self }
+
+    static func fromRawValue(_ raw: String?) -> AudioQuality? {
+        guard let raw else { return nil }
+        return raw == AudioQuality.higher.rawValue ? .standard : AudioQuality(rawValue: raw)
+    }
+
     var displayName: String {
         switch self {
         case .standard: return String(localized: "标准")
-        case .higher: return String(localized: "较高")
+        case .higher: return String(localized: "标准")
         case .exhigh: return String(localized: "极高")
         case .lossless: return String(localized: "无损")
         case .hires: return "Hi-Res"
@@ -28,7 +37,7 @@ enum AudioQuality: String, CaseIterable, Identifiable {
     var badge: String {
         switch self {
         case .standard: return String(localized: "标准")
-        case .higher: return String(localized: "较高")
+        case .higher: return String(localized: "标准")
         case .exhigh: return String(localized: "极高")
         case .lossless: return String(localized: "无损")
         case .hires: return String(localized: "高解析")
@@ -125,7 +134,7 @@ final class SettingsManager: ObservableObject {
     }
 
     var preferredPlaybackQuality: AudioQuality {
-        alwaysHighestAudioQuality ? .jymaster : audioQuality
+        alwaysHighestAudioQuality ? .jymaster : audioQuality.normalized
     }
 
     static let audioCacheSizeRangeMB = 100...10_000
@@ -285,7 +294,7 @@ final class SettingsManager: ObservableObject {
     }
     private init() {
         let defaults = UserDefaults.standard
-        audioQuality = defaults.string(forKey: Keys.quality).flatMap(AudioQuality.init) ?? .exhigh
+        audioQuality = AudioQuality.fromRawValue(defaults.string(forKey: Keys.quality)) ?? .exhigh
         alwaysHighestAudioQuality = defaults.bool(forKey: Keys.highestQuality)
         enableAudioCache = defaults.object(forKey: Keys.enableAudioCache) as? Bool ?? true
         autoPlayLastTrackOnLaunch = defaults.bool(forKey: Keys.autoPlayLastTrackOnLaunch)

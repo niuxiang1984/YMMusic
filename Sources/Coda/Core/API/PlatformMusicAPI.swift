@@ -952,7 +952,7 @@ final class PlatformMusicAPI {
         try MusicProviderContext.shared.check(ticket)
         catalog.songs[id] = metadata
         persist()
-        return KugouMusicAPI.metadataQualities(metadata).compactMap { AudioQuality(rawValue: $0.rawValue) }
+        return KugouMusicAPI.metadataQualities(metadata).compactMap { AudioQuality.fromRawValue($0.rawValue) }
     }
 
     func songURLs(ids: [Int], level: String) async throws -> [SongURLData] {
@@ -975,11 +975,11 @@ final class PlatformMusicAPI {
     }
 
     private func resolveSongURL(item: ProviderSong, id: Int, level: String) async throws -> SongURLData {
-        let quality = ProviderAudioQuality(rawValue: level) ?? .hires
+        let quality = ProviderAudioQuality.fromRawValue(level) ?? .hires
         switch source(item.source) {
         case .qishui:
             guard let trackID = item.qishui?.trackID else { throw MusicProviderError.missingTrack }
-            let resource = try await QishuiMusicAPI.shared.playback(trackID: trackID, quality: AudioQuality(rawValue: level))
+            let resource = try await QishuiMusicAPI.shared.playback(trackID: trackID, quality: AudioQuality.fromRawValue(level))
             return try Self.decode(SongURLData.self, [
                 "id": id, "url": resource.url, "time": resource.durationMS, "code": 200,
                 "br": resource.bitrate ?? 0, "size": resource.size, "type": resource.format, "level": resource.level.rawValue
@@ -989,7 +989,7 @@ final class PlatformMusicAPI {
             // A preview, a regional block or missing rights all leave the
             // URL empty, which lets playback look for the song elsewhere.
             let resource: BodianMusicAPI.PlaybackResource?
-            do { resource = try await BodianMusicAPI.shared.playback(reference, quality: AudioQuality(rawValue: level)) }
+            do { resource = try await BodianMusicAPI.shared.playback(reference, quality: AudioQuality.fromRawValue(level)) }
             catch let error as BodianError where error != .authRequired { resource = nil }
             var object: [String: Any] = ["id": id, "time": resource?.durationMS ?? Int(item.duration * 1000),
                                          "code": resource == nil ? 404 : 200, "br": resource?.bitrate ?? 0]

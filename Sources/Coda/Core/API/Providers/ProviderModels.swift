@@ -14,7 +14,7 @@ enum ProviderAudioQuality: String, CaseIterable, Identifiable {
     var displayName: String {
         switch self {
         case .standard: return providerLocalized("标准", "Standard")
-        case .higher: return providerLocalized("较高", "Higher")
+        case .higher: return providerLocalized("标准", "Standard")
         case .exhigh: return providerLocalized("极高", "Very High")
         case .lossless: return providerLocalized("无损", "Lossless")
         case .hires: return "Hi-Res"
@@ -23,6 +23,11 @@ enum ProviderAudioQuality: String, CaseIterable, Identifiable {
 
     /// 网易云 songURL 的 level 参数
     var level: String { rawValue }
+
+    static func fromRawValue(_ raw: String?) -> ProviderAudioQuality? {
+        guard let raw else { return nil }
+        return raw == ProviderAudioQuality.higher.rawValue ? .standard : ProviderAudioQuality(rawValue: raw)
+    }
 
     /// 当前官方播放音质（默认 Hi-Res；不可用时由各平台接口自行降级）。
     static var current: ProviderAudioQuality {

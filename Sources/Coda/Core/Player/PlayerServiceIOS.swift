@@ -877,7 +877,7 @@ final class PlayerService: ObservableObject {
                 durationMS = data.time
                 trial = data.freeTrialInfo != nil
             }
-            let actual = served.flatMap(AudioQuality.init(rawValue:))
+            let actual = AudioQuality.fromRawValue(served)
             if let served, served == servedQuality, external?.id == currentUnblockSourceID, trial == isTrial {
                 if let actual, !alwaysHighest, actual != quality {
                     ToastCenter.shared.show("当前可播放音质为\(actual.displayName)")
@@ -1701,7 +1701,7 @@ final class PlayerService: ObservableObject {
     /// The bitrate the source reported when the file was cached; only older
     /// entries without one fall back to measuring the file.
     private func cachedQualityTitle(_ cached: AudioCacheEntry, track: Track) -> String? {
-        servedQuality.flatMap(AudioQuality.init(rawValue:)).map { quality in
+        AudioQuality.fromRawValue(servedQuality).map { quality in
             if let bitrate = cached.metadata.servedBitrate {
                 return AudioQualityOption.unifiedTitle(quality: quality, bitrate: Double(bitrate))
             }

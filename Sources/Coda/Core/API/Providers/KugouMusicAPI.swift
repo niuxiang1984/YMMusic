@@ -1484,7 +1484,7 @@ final class KugouMusicAPI {
         var options: [AudioQualityOption] = []
         for candidate in Self.metadataQualities(metadata) {
             guard let result = try await songURLResult(song: metadata, quality: candidate),
-                  let served = result.quality, let quality = AudioQuality(rawValue: served.rawValue),
+                  let served = result.quality, let quality = AudioQuality.fromRawValue(served.rawValue),
                   !options.contains(where: { $0.quality == quality }) else { continue }
             options.append(.init(quality: quality, title: result.title ?? AudioQualityOption.unifiedTitle(quality: quality)))
         }
@@ -1595,11 +1595,11 @@ final class KugouMusicAPI {
                                          probeUnknown: Bool = false) async -> ProviderAudioQuality? {
         guard reported.map({ [.lossless, .hires].contains($0) }) ?? probeUnknown else { return reported }
         let verified = await AudioQualityCheck.remoteTier(url: url, session: session, bitrate: bitrate)
-        return verified.flatMap { ProviderAudioQuality(rawValue: $0.rawValue) } ?? reported
+        return verified.flatMap { ProviderAudioQuality.fromRawValue($0.rawValue) } ?? reported
     }
 
     static func flacQuality(header: Data) -> ProviderAudioQuality? {
-        AudioQualityCheck.flacTier(header: header).flatMap { ProviderAudioQuality(rawValue: $0.rawValue) }
+        AudioQualityCheck.flacTier(header: header).flatMap { ProviderAudioQuality.fromRawValue($0.rawValue) }
     }
 
     /// Read the returned file's encoding, never the requested preference: the
@@ -1614,7 +1614,7 @@ final class KugouMusicAPI {
         let reported = string(file["quality"] ?? file["audio_quality"]).lowercased()
         if AudioQualityCheck.isLossless(format) {
             let tier = AudioQualityCheck.losslessTier(sampleRate: sampleRate, bitDepth: bitDepth)
-            return ProviderAudioQuality(rawValue: tier.rawValue)
+            return ProviderAudioQuality.fromRawValue(tier.rawValue)
         }
         if AudioQualityCheck.isLossy(format) || (bitrate ?? .infinity) <= 320_000 {
             let fallback: AudioQuality?
@@ -1623,7 +1623,7 @@ final class KugouMusicAPI {
             case "320", "exhigh": fallback = .exhigh
             default: fallback = nil
             }
-            return AudioQualityCheck.lossyTier(bitrate: bitrate, fallback: fallback).flatMap { ProviderAudioQuality(rawValue: $0.rawValue) }
+            return AudioQualityCheck.lossyTier(bitrate: bitrate, fallback: fallback).flatMap { ProviderAudioQuality.fromRawValue($0.rawValue) }
         }
         switch reported {
         case "128", "standard": return .standard
@@ -1672,7 +1672,7 @@ final class KugouMusicAPI {
             let reported = Self.playbackQuality(in: response.json)
             let served = await verifiedPlaybackQuality(url: raw, reported: reported, bitrate: direct,
                                                        probeUnknown: [.lossless, .hires].contains(requestedQuality))
-            let title = served.flatMap { AudioQuality(rawValue: $0.rawValue) }.map {
+            let title = served.flatMap { AudioQuality.fromRawValue($0.rawValue) }.map {
                 AudioQualityOption.unifiedTitle(
                     quality: $0, reportedBitrate: direct,
                     byteCount: Self.double(file["fileSize"] ?? file["filesize"] ?? file["file_size"]),
@@ -2450,7 +2450,7 @@ final class KugouMusicAPI {
     func downloadResource(song: ProviderSong, track: Track, level: String, accountScope: String) async throws -> OfflineAudioResource {
         let identity = try libraryIdentity()
         guard song.kugouCloud == nil else { throw OfflineAudioError.unavailable }
-        let requested = ProviderAudioQuality(rawValue: level) ?? .exhigh
+        let requested = ProviderAudioQuality.fromRawValue(level) ?? .exhigh
         let metadata = Self.metadataQualities(song).contains(requested) && !Self.hasAliasedQualityHashes(song.kugouQualityHashes)
             ? song : await playbackMetadata(for: song)
         let hashes = Self.qualityHashCandidates(primary: metadata.kugouHash, qualityHashes: metadata.kugouQualityHashes, quality: requested)
