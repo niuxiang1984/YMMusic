@@ -100,7 +100,7 @@ enum UnblockResolver {
         // after the official endpoint has had its chance.
         let importedTimeout = fastFirst ? 15 : customTimeout
         let deadline = fastFirst ? 16 : totalTimeout
-        await withTaskGroup(of: Event.self) { group in
+        return await withTaskGroup(of: Event.self) { group in
             for (index, source) in sources.enumerated() {
                 group.addTask {
                     .finished(index, await attempt(source, query: query, quality: quality, timeout: source.id.isImported ? importedTimeout : sourceTimeout))
