@@ -102,6 +102,7 @@ struct TrackRow: View {
     var showsDuration = true
     var showsTrailingActions = true
     var showsAlbumSubtitle = false
+    var showsPlatformSubtitle = false
     var playability: TrackPlayability = .playable
     /// Extra trailing text (e.g. play count for recents).
     var trailingText: String?
@@ -132,7 +133,7 @@ struct TrackRow: View {
     @ObservedObject private var downloadState: TrackDownloadState
 
     init(track: Track, index: Int, style: TrackRowStyle = .full, playability: TrackPlayability = .playable,
-         highlightsTopRanks: Bool = false, showsDuration: Bool = true, showsTrailingActions: Bool = true, showsLikeButton: Bool = true, showsAlbumSubtitle: Bool = false,
+         highlightsTopRanks: Bool = false, showsDuration: Bool = true, showsTrailingActions: Bool = true, showsLikeButton: Bool = true, showsAlbumSubtitle: Bool = false, showsPlatformSubtitle: Bool = false,
          chartRank: Int? = nil, previousChartRank: Int? = nil, chartGrowthRatio: Double? = nil,
          trailingText: String? = nil, removableFromPlaylistID: Int? = nil, onRemoved: (() -> Void)? = nil,
          onRecommendationReduced: ((Track) -> Void)? = nil, onDeleteFromCloud: ((Track) -> Void)? = nil, onPlay: @escaping () -> Void) {
@@ -148,6 +149,7 @@ struct TrackRow: View {
         self.highlightsTopRanks = highlightsTopRanks
         self.showsLikeButton = showsLikeButton
         self.showsAlbumSubtitle = showsAlbumSubtitle
+        self.showsPlatformSubtitle = showsPlatformSubtitle
         self.playability = playability
         self.trailingText = trailingText
         self.removableFromPlaylistID = removableFromPlaylistID
@@ -163,6 +165,17 @@ struct TrackRow: View {
     private var isOffline: Bool { downloadState.isOffline }
     private var isPlayable: Bool { playability == .playable || isOffline }
     private var needsNetwork: Bool { downloadState.needsNetwork }
+    private var platformSubtitleName: String {
+        switch track.sourceProvider {
+        case .netease: return "网易云"
+        case .qq: return "QQ音乐"
+        case .kugou: return "酷狗"
+        case .kuwo: return "酷我"
+        case .qishui: return "汽水"
+        case .bodian: return "波点"
+        case .migu: return "咪咕"
+        }
+    }
     private var showsArtwork: Bool {
         #if os(iOS)
         return true
@@ -196,7 +209,12 @@ struct TrackRow: View {
                 songTitle
                     .lineLimit(1)
                     .truncationMode(.tail)
-                if showsAlbumSubtitle, !track.album.name.isEmpty {
+                if showsPlatformSubtitle {
+                    Text("\(track.artistNames) • \(platformSubtitleName)")
+                        .font(Theme.Typography.secondary)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                } else if showsAlbumSubtitle, !track.album.name.isEmpty {
                     Text("\(track.artistNames)\(!isCompact && style == .likedMusic ? " · " : " - ")\(track.album.name)")
                         .font(Theme.Typography.secondary)
                         .foregroundStyle(.secondary)
@@ -798,6 +816,7 @@ struct TrackListView: View {
     var style: TrackRowStyle = .full
     var showsLikeButton = true
     var showsAlbumSubtitle = false
+    var showsPlatformSubtitle = false
     var columns = 1
     /// Defaults to the shared iPad library style, including horizontal song shelves.
     var showsRowSeparators: Bool? = nil
@@ -880,6 +899,7 @@ struct TrackListView: View {
             style: style,
             showsLikeButton: showsLikeButton,
             showsAlbumSubtitle: showsAlbumSubtitle,
+            showsPlatformSubtitle: showsPlatformSubtitle,
             trailingText: trailingText?(track),
             removableFromPlaylistID: removableFromPlaylistID,
             onRemoved: { onRemoved?(track) },

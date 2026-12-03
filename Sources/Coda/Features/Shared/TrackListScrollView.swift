@@ -179,6 +179,7 @@ struct MusicTrackPanel: View {
     var recommendationContext: RecommendationContext?
     var onRecommendationReduced: ((Track, Track) -> Void)?
     var trailingText: ((Track) -> String?)?
+    var showsPlatformSubtitle = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.musicLibraryContentWidth) private var contentWidth
     @ScaledMetric(relativeTo: .body) private var compactRowHeight: CGFloat = Theme.Layout.trackRowHeight
@@ -199,6 +200,7 @@ struct MusicTrackPanel: View {
     private func songList(horizontalLayout: TrackListView.HorizontalLayout? = nil, displayLimit: Int? = nil) -> some View {
         TrackListView(tracks: tracks, displayLimit: displayLimit, style: .likedMusic,
                       showsLikeButton: showsLikeButton, showsAlbumSubtitle: true,
+                      showsPlatformSubtitle: showsPlatformSubtitle,
                       columns: !isCompact && contentWidth >= 700 ? 2 : 1,
                       showsRowSeparators: showsRowSeparators,
                       source: source, context: context,

@@ -681,7 +681,8 @@ struct SearchView: View {
 
     @ViewBuilder
     private func songResults(_ tracks: [Track]) -> some View {
-        MusicTrackPanel(tracks: tracks, onLastTrackAppear: requestMoreSongs)
+        MusicTrackPanel(tracks: tracks, onLastTrackAppear: requestMoreSongs,
+                        showsPlatformSubtitle: searchShowsPlatformSubtitle)
     }
 
     private func requestMoreSongs() {
@@ -703,6 +704,14 @@ struct SearchView: View {
 
     private var searchSongsShowPanel: Bool { !phoneLayout.isEnabled }
 
+    private var searchShowsPlatformSubtitle: Bool {
+        #if os(iOS)
+        return true
+        #else
+        return false
+        #endif
+    }
+
     @ViewBuilder
     private var tabContent: some View {
         switch model.tab {
@@ -717,7 +726,8 @@ struct SearchView: View {
                                     showsHorizontalPanel: searchSongsShowPanel,
                                     horizontalLoading: .init(hasMore: model.hasMoreSongs,
                                         isLoading: model.isLoadingMoreSongs, error: model.songPageError,
-                                        loadMore: { await model.loadMoreSongs() }))
+                                        loadMore: { await model.loadMoreSongs() }),
+                                    showsPlatformSubtitle: searchShowsPlatformSubtitle)
                 }
             }
             if !model.artists.isEmpty {
