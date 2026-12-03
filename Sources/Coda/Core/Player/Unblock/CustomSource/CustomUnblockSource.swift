@@ -83,17 +83,31 @@ struct CustomUnblockSource: UnblockSource {
                 // when the declared top tier cannot be served.
                 let stepTokens = [topToken, "320k", "128k"].filter { declared.isEmpty || declared.contains($0) }
                 var stream: UnblockStream?
+                var topTierUnusable = false
                 for token in stepTokens {
+                    // A tier this script recently answered with an
+                    // unusable stream is skipped for a while; the
+                    // 128k floor is always allowed through.
+                    if token != "128k",
+                       await CustomTierMemory.shared.isMissed(sourceID: sourceID, platform: platform, token: token) {
+                        continue
+                    }
                     do {
                         let address = try await runtime.musicURL(platform: platform, quality: token, musicInfo: info)
                         stream = await Self.stream(address, durationMS: query.durationMS)
+                        if stream == nil, token == topToken { topTierUnusable = true }
                     } catch is CancellationError {
                         throw CancellationError()
                     } catch {
                         lastError = error
                         stream = nil
                     }
-                    if stream != nil { break }
+                    if stream != nil {
+                        if topTierUnusable {
+                            await CustomTierMemory.shared.remember(sourceID: sourceID, platform: platform, token: topToken)
+                        }
+                        break
+                    }
                 }
                 if let stream {
                     if Self.isBetter(stream, than: best, wanted: quality) { best = stream }
@@ -394,5 +408,33 @@ struct CustomUnblockSource: UnblockSource {
             total = nil
         }
         return Probe(header: header, byteCount: total)
+    }
+}
+
+/// Short-lived memory of tiers a script answered with an unusable
+/// stream (a preview or placeholder) while a lower tier worked, so
+/// later songs skip straight to a tier the script can serve.
+/// Timeouts and script errors are never remembered here.
+actor CustomTierMemory {
+    static let shared = CustomTierMemory()
+    private static let lifetime: TimeInterval = 10 * 60
+    private var misses: [String: Date] = [:]
+
+    private func key(_ sourceID: String, _ platform: String, _ token: String) -> String {
+        "\(sourceID)|\(platform)|\(token)"
+    }
+
+    func isMissed(sourceID: String, platform: String, token: String) -> Bool {
+        let key = key(sourceID, platform, token)
+        guard let expiry = misses[key] else { return false }
+        if expiry > Date() { return true }
+        misses[key] = nil
+        return false
+    }
+
+    func remember(sourceID: String, platform: String, token: String) {
+        let now = Date()
+        if misses.count > 300 { misses = misses.filter { $0.value > now } }
+        misses[key(sourceID, platform, token)] = now.addingTimeInterval(Self.lifetime)
     }
 }

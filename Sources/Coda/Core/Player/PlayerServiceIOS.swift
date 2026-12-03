@@ -1594,6 +1594,7 @@ final class PlayerService: ObservableObject {
         let resolution = await UnblockResolver.resolve(
             track,
             quality: SettingsManager.shared.preferredPlaybackQuality,
+            fastFirst: onlyCustom,
             excluding: onlyCustom
                 ? attemptedUnblockSources.union([.netease, .qq, .kugou, .qishui])
                 : attemptedUnblockSources
@@ -2060,10 +2061,10 @@ final class PlayerService: ObservableObject {
     }
 
     private func updatePrefetch() {
-        guard isPlaying, !isBuffering, SettingsManager.shared.enableAudioCache,
+        guard isPlaying, !isBuffering,
               let current = currentTrack,
               QueuePrefetcher.permits(network: networkState, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
-        else { cancelQishuiPrefetch(); queuePrefetcher.update(nil); return }
+        else { cancelQishuiPrefetch(); urlPrefetchTask?.cancel(); queuePrefetcher.update(nil); return }
         if current.platformSong?.source == .qishui {
             queuePrefetcher.update(nil)
             guard let next = nextCandidates().first?.track.platformSong?.qishui?.trackID else {
@@ -2079,11 +2080,13 @@ final class PlayerService: ObservableObject {
             return
         }
         cancelQishuiPrefetch()
-        // Beans-style: even at "always highest", resolve the next
-        // tracks' URLs ahead of time so switching plays from cache.
-        if SettingsManager.shared.alwaysHighestAudioQuality {
+        // URL pre-resolution is cheap and runs in every quality mode;
+        // downloading whole audio ahead stays behind the audio-cache
+        // setting below.
+        prefetchResolvedURLs()
+        guard SettingsManager.shared.enableAudioCache,
+              !SettingsManager.shared.alwaysHighestAudioQuality else {
             queuePrefetcher.update(nil)
-            prefetchResolvedURLs()
             return
         }
         let upcoming = PrefetchLimits().window(nextCandidates().map(\.track))
@@ -2101,23 +2104,35 @@ final class PlayerService: ObservableObject {
     }
 
     private var urlPrefetchTask: Task<Void, Never>?
+    private var urlPrefetchKey: String?
 
     /// Resolve upcoming tracks' stream URLs into the persisted cache
     /// while the current track plays, so a switch starts instantly.
+    /// Serial and capped at two tracks: the cost is a few requests
+    /// hidden behind the current song, never a download.
     private func prefetchResolvedURLs() {
-        let upcoming = Array(nextCandidates().map(\.track).prefix(2))
-        guard !upcoming.isEmpty else { return }
         let quality = SettingsManager.shared.preferredPlaybackQuality
+        let upcoming = Array(nextCandidates().map(\.track).prefix(2))
+            .filter { ResolvedURLCache.entry(for: $0, quality: quality) == nil }
+        guard !upcoming.isEmpty else {
+            urlPrefetchTask?.cancel()
+            urlPrefetchKey = nil
+            return
+        }
+        let key = upcoming.map { "\($0.id)|\($0.platformSong?.source.rawValue ?? "")" }
+            .joined(separator: ",") + "|" + quality.rawValue
+        if key == urlPrefetchKey, urlPrefetchTask != nil { return }
+        urlPrefetchKey = key
         urlPrefetchTask?.cancel()
         urlPrefetchTask = Task { @MainActor in
             for track in upcoming {
                 if Task.isCancelled { return }
-                if ResolvedURLCache.entry(for: track, quality: quality) != nil { continue }
                 let resolution = await UnblockResolver.resolve(track, quality: quality, purpose: .prefetch)
                 if let source = resolution.source {
                     ResolvedURLCache.store(source, for: track, quality: quality)
                 }
             }
+            urlPrefetchKey = nil
         }
     }
 
@@ -2546,8 +2561,8 @@ func zzTrace(_ m: String) { zzLog.notice("ZZ \(m, privacy: .public)") }
 
 /// Persisted cache of resolved playback URLs, so a song resolved once
 /// starts immediately next time instead of re-running source probing.
-/// Entries expire after six hours (parse-service URLs are short-lived)
-/// and are dropped the moment one fails to load.
+/// Imported-source URLs expire sooner (third-party parse links are
+/// short-lived); every entry is dropped the moment one fails to load.
 enum ResolvedURLCache {
     struct Entry: Codable {
         var url: URL
@@ -2559,10 +2574,10 @@ enum ResolvedURLCache {
 
         var sourceID: AudioSourceID { AudioSourceID(rawValue: sourceIDRaw) ?? .custom }
         var displayName: String { sourceID.displayName }
+        var lifetime: TimeInterval { sourceID == .custom ? 2 * 3600 : 6 * 3600 }
     }
 
     private static let defaultsKey = "resolvedURLCache.v1"
-    private static let lifetime: TimeInterval = 6 * 3600
     private static let capacity = 200
 
     private static func key(for track: Track, quality: AudioQuality) -> String {
@@ -2590,7 +2605,7 @@ enum ResolvedURLCache {
     static func entry(for track: Track, quality: AudioQuality) -> Entry? {
         let key = key(for: track, quality: quality)
         guard let entry = loadAll()[key] else { return nil }
-        guard Date().timeIntervalSince(entry.storedAt) < lifetime else {
+        guard Date().timeIntervalSince(entry.storedAt) < entry.lifetime else {
             remove(for: track, quality: quality)
             return nil
         }
