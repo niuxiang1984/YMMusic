@@ -1394,6 +1394,10 @@ final class PlayerService: ObservableObject {
                                 localLease: OfflinePlaybackLease? = nil,
                                 skipsLocalCopies: Bool = false,
                                 resumeAt: TimeInterval = 0) async {
+        // A stale prefetch must never compete with the song the
+        // user just tapped.
+        urlPrefetchTask?.cancel()
+        urlPrefetchKey = nil
         if let localURL = LocalImportedMusicStore.shared.fileURL(forTrackID: track.id) {
             _ = await installResolvedAsset(AVURLAsset(url: localURL), for: track,
                                            generation: generation, durationMS: nil, resumeAt: resumeAt)
@@ -1568,7 +1572,8 @@ final class PlayerService: ObservableObject {
         // immediately; resolution is the slow part of starting a song.
         // A stale entry is dropped and resolution runs as before.
         let wantedQuality = SettingsManager.shared.preferredPlaybackQuality
-        if let cached = ResolvedURLCache.entry(for: track, quality: wantedQuality) {
+        if let cached = ResolvedURLCache.entry(for: track, quality: wantedQuality),
+           cachedQualityMeetsTarget(cached.qualityRaw, wanted: wantedQuality) {
             currentUnblockSourceID = cached.sourceID
             unblockSource = cached.displayName
             externalQualityTitle = cached.title
@@ -1594,7 +1599,6 @@ final class PlayerService: ObservableObject {
         let resolution = await UnblockResolver.resolve(
             track,
             quality: SettingsManager.shared.preferredPlaybackQuality,
-            fastFirst: onlyCustom,
             excluding: onlyCustom
                 ? attemptedUnblockSources.union([.netease, .qq, .kugou, .qishui])
                 : attemptedUnblockSources
@@ -2128,12 +2132,30 @@ final class PlayerService: ObservableObject {
             for track in upcoming {
                 if Task.isCancelled { return }
                 let resolution = await UnblockResolver.resolve(track, quality: quality, purpose: .prefetch)
-                if let source = resolution.source {
+                if let source = resolution.source, prefetchQualityAcceptable(source.quality, wanted: quality) {
                     ResolvedURLCache.store(source, for: track, quality: quality)
                 }
             }
             urlPrefetchKey = nil
         }
+    }
+
+    /// Whether a served tier reaches the wanted target (custom
+    /// streams top out at the Hi-Res label). Prefetch only caches
+    /// streams that reach it, so a background best-effort result
+    /// never caps the song at a lower tier.
+    private func prefetchQualityAcceptable(_ served: AudioQuality?, wanted: AudioQuality) -> Bool {
+        guard let served else { return false }
+        let ranks = AudioQuality.allCases
+        guard let servedRank = ranks.firstIndex(of: served),
+              let wantedRank = ranks.firstIndex(of: wanted),
+              let hiresRank = ranks.firstIndex(of: .hires) else { return false }
+        return servedRank >= min(wantedRank, hiresRank) && servedRank <= wantedRank
+    }
+
+    private func cachedQualityMeetsTarget(_ qualityRaw: String?, wanted: AudioQuality) -> Bool {
+        guard let quality = AudioQuality.fromRawValue(qualityRaw) else { return true }
+        return prefetchQualityAcceptable(quality, wanted: wanted)
     }
 
     /// A downloaded copy of the track. Online it must match the chosen quality
