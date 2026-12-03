@@ -97,9 +97,9 @@ struct VinylArtworkView: View {
         ZStack {
             Ellipse()
                 .fill(Color.black.opacity(0.8))
-                .frame(width: discSize * 0.94, height: discSize * 0.94)
+                .frame(width: discSize * 0.985, height: discSize * 0.985)
                 .blur(radius: discSize * 0.045)
-                .offset(y: discSize * 0.04)
+                .offset(y: discSize * 0.0176)
             Image("VinylDisc")
                 .resizable()
                 .scaledToFit()
