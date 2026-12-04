@@ -93,7 +93,8 @@ final class CustomSourceStore: ObservableObject {
     private func upsert(script text: String, fallbackName: String, sourceURL: String?, isEnabled: Bool? = nil) throws -> CustomSource {
         guard !text.isEmpty else { throw ImportError.empty }
         guard text.utf8.count <= Self.maximumScriptSize else { throw ImportError.tooLarge }
-        guard text.contains("lx") else { throw ImportError.notScript }
+        let scriptText = Self.ceruWrapped(text) ?? text
+        guard scriptText.contains("lx") else { throw ImportError.notScript }
         let header = Self.header(of: text)
         let name = header["name"].flatMap { $0.isEmpty ? nil : $0 } ?? (fallbackName.isEmpty ? String(localized: "未命名音源") : fallbackName)
         let existing = sources.firstIndex { $0.name == String(name.prefix(48)) }
@@ -104,7 +105,7 @@ final class CustomSourceStore: ObservableObject {
             version: String((header["version"] ?? "").prefix(24)),
             author: String((header["author"] ?? "").prefix(48)),
             homepage: String((header["homepage"] ?? "").prefix(200)),
-            script: text,
+            script: scriptText,
             sourceURL: sourceURL,
             isEnabled: isEnabled ?? existing.map { sources[$0].isEnabled } ?? true,
             importedAt: Date(),
@@ -117,6 +118,77 @@ final class CustomSourceStore: ObservableObject {
         unload(source.id)
         save()
         return source
+    }
+
+
+    /// CeruMusic （澜音） native plugins export `pluginInfo`/`sources`/`musicUrl`
+    /// via CommonJS instead of speaking the LX event protocol. Wrap one in an
+    /// LX-shaped script so the existing runtime can run it: the wrapper
+    /// provides the `cerumusic` global (request + utils) on top of `lx`.
+    nonisolated static func ceruWrapped(_ text: String) -> String? {
+        guard text.contains("pluginInfo"), text.contains("musicUrl"),
+              text.contains("module.exports") || text.contains("exports.") else { return nil }
+        return """
+        const module = { exports: {} }
+        const exports = module.exports
+        const cerumusic = {
+          version: '2.0.0',
+          request: (url, options) => new Promise((resolve, reject) => {
+            lx.request(url, options || {}, (err, response, body) => {
+              if (err) reject(err)
+              else resolve({ statusCode: response.statusCode, headers: response.headers, body })
+            })
+          }),
+          utils: {
+            crypto: lx.utils.crypto,
+            buffer: {
+              from: (data, encoding) => {
+                const bytes = lx.utils.buffer.from(data, encoding)
+                bytes.toString = (format) => lx.utils.buffer.bufToString(bytes, format)
+                return bytes
+              },
+              bufToString: lx.utils.buffer.bufToString,
+            },
+          },
+        }
+        globalThis.cerumusic = cerumusic
+        \(text)
+        const __ceruPlugin = module.exports
+        lx.on(lx.EVENT_NAMES.request, async ({ source, action, info }) => {
+          if (action !== 'musicUrl') throw new Error('Unsupported action')
+          const result = await __ceruPlugin.musicUrl(source, info.musicInfo, info.type)
+          return typeof result === 'string' ? result : result && result.url
+        })
+        const __ceruSources = {}
+        for (const [key, value] of Object.entries(__ceruPlugin.sources || {})) {
+          __ceruSources[key] = {
+            name: (value && value.name) || '',
+            type: 'music',
+            actions: ['musicUrl'],
+            qualitys: (value && (value.qualitys || value.qualities)) || ['128k', '320k', 'flac'],
+          }
+        }
+        lx.send(lx.EVENT_NAMES.inited, { sources: __ceruSources })
+        """
+    }
+
+    /// Plugin download links from a Ceru/MusicFree subscription JSON:
+    /// a bare array of URLs, or objects carrying a `url` field.
+    nonisolated static func subscriptionURLs(_ text: String) -> [String] {
+        guard let data = text.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) else { return [] }
+        func urls(from value: Any) -> [String] {
+            if let string = value as? String {
+                return string.hasPrefix("http") ? [string] : []
+            }
+            if let array = value as? [Any] { return array.flatMap(urls(from:)) }
+            if let dict = value as? [String: Any] {
+                if let url = dict["url"] as? String, url.hasPrefix("http") { return [url] }
+                return dict.values.flatMap(urls(from:))
+            }
+            return []
+        }
+        return urls(from: object)
     }
 
     // MARK: - Clipboard
@@ -182,6 +254,16 @@ final class CustomSourceStore: ObservableObject {
         let (data, response) = try await URLSession.shared.data(for: request)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw ImportError.download(http.statusCode)
+        }
+        if let text = String(data: data, encoding: .utf8) {
+            let links = Self.subscriptionURLs(text)
+            if !links.isEmpty {
+                var first: CustomSource?
+                for link in links where link != url.absoluteString {
+                    if let imported = try? await importOnline(link), first == nil { first = imported }
+                }
+                if let first { return first }
+            }
         }
         return try await importScript(data, fileName: url.lastPathComponent, sourceURL: url.absoluteString)
     }
