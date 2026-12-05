@@ -440,6 +440,7 @@ struct PlaylistDetailView: View {
     }
 
     private var loadingHeader: some View {
-        MusicLibraryHeaderSkeleton()
+        // Chart pages hide the cover in the loaded header; the skeleton must match.
+        MusicLibraryHeaderSkeleton(showsArtwork: !chartFlowingBackground)
     }
 }

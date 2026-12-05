@@ -496,6 +496,7 @@ struct MusicLibraryHeaderSkeleton: View {
     var circularCover = false
     var collectionHeader = false
     var showsSaveButton = true
+    var showsArtwork = true
 
     var body: some View {
         Group {
@@ -522,7 +523,7 @@ struct MusicLibraryHeaderSkeleton: View {
                                     subtitle: "正在加载", avatarURL: nil,
                                     metadataText: "正在加载歌曲信息",
                                     filter: .constant(""), searchFocused: .constant(false),
-                                    isLoading: true) {
+                                    isLoading: true, showsArtwork: showsArtwork) {
                     MusicLibraryActionSkeleton(showsSaveButton: showsSaveButton)
                 }
             }
