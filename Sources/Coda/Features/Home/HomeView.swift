@@ -1177,10 +1177,14 @@ struct HomeToplistsSection: View {
             .padding(.horizontal, contentInset)
 
             if model.loadingModules.contains(.toplists) {
+                #if os(iOS)
+                beansToplistSkeleton
+                #else
                 MusicLibraryLoadingView(rowsPerColumn: 10, scrollsHorizontally: true,
                                         showsHorizontalPanel: false,
                                         horizontalInset: Theme.Layout.trackListInset,
                                         fixedColumnWidth: Theme.Layout.homeSongColumnWidth)
+                #endif
             } else {
                 #if os(iOS)
                 if !model.toplists.isEmpty {
@@ -1236,6 +1240,35 @@ struct HomeToplistsSection: View {
     }
 
     #if os(iOS)
+    /// Loading form of the Beans chart card: three ranked rows at card geometry.
+    private var beansToplistSkeleton: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<3, id: \.self) { index in
+                if index > 0 {
+                    Divider().padding(.leading, 104)
+                }
+                HStack(spacing: Theme.Spacing.control) {
+                    SkeletonView(cornerRadius: 4)
+                        .frame(width: 20, height: 22)
+                        .frame(width: 28)
+                    SkeletonView(cornerRadius: Theme.Radius.large)
+                        .frame(width: 56, height: 56)
+                    VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                        SkeletonView(cornerRadius: 4).frame(width: 140, height: 14)
+                        SkeletonView(cornerRadius: 4).frame(width: 80, height: 11)
+                    }
+                    Spacer(minLength: 8)
+                }
+                .padding(.horizontal, Theme.Spacing.component)
+                .frame(height: 76)
+            }
+        }
+        .padding(.horizontal, contentInset)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("正在加载排行榜")
+    }
+
     /// Beans-style grouped chart card: ranked chart rows with an expand-all footer.
     private var beansToplistCard: some View {
         let visible = showsAllCharts ? model.toplists : Array(model.toplists.prefix(3))

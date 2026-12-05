@@ -74,7 +74,15 @@ struct HomeRecommendationPageView: View {
                         }
                     }
                 } else if isLoading {
+                    #if os(iOS)
+                    if case .discovery(let slot) = page, !slot.showsSongRows {
+                        cardGridSkeleton
+                    } else {
+                        MusicLibraryLoadingView()
+                    }
+                    #else
                     MusicLibraryLoadingView()
+                    #endif
                 } else if error == nil {
                     VStack(spacing: Theme.Spacing.component) {
                         Text(emptyMessage).foregroundStyle(.secondary)
@@ -91,6 +99,23 @@ struct HomeRecommendationPageView: View {
         }
         .navigationTitle(title)
         .panelRefresh(key: "homeRecommendation-\(page)") { force in await refresh(force: force) }
+    }
+
+    /// Playlist pages load into a card grid, so their skeleton keeps card geometry.
+    private var cardGridSkeleton: some View {
+        CardGrid {
+            ForEach(0..<6, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+                    SkeletonView(cornerRadius: Theme.Radius.cover)
+                        .aspectRatio(1, contentMode: .fit)
+                    SkeletonView(cornerRadius: 4).frame(height: 14)
+                    SkeletonView(cornerRadius: 4).frame(maxWidth: 100).frame(height: 11)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("正在加载歌单")
     }
 
     private var requiresLogin: Bool {

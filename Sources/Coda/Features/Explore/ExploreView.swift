@@ -224,12 +224,23 @@ struct ToplistGrid: View {
 
 struct ToplistsView: View {
     @State private var toplists: [ToplistItem] = []
+    @State private var isLoading = true
 
     var body: some View {
         ScenePreservingScrollView {
             VStack(spacing: 0) {
+                #if os(iOS)
+                if isLoading && toplists.isEmpty {
+                    toplistGridSkeleton
+                        .padding(Theme.Layout.contentInset)
+                } else {
+                    ToplistGrid(toplists: toplists)
+                        .padding(Theme.Layout.contentInset)
+                }
+                #else
                 ToplistGrid(toplists: toplists)
                     .padding(Theme.Layout.contentInset)
+                #endif
                 PlayerClearanceSpacer()
             }
         }
@@ -238,7 +249,37 @@ struct ToplistsView: View {
             if toplists.isEmpty {
                 toplists = (try? await NeteaseAPI.toplists()) ?? []
             }
+            isLoading = false
         }
+    }
+
+    /// Loading form of ToplistGrid: same adaptive columns and card geometry.
+    private var toplistGridSkeleton: some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 300, maximum: 420), spacing: Theme.Spacing.group)],
+            alignment: .leading, spacing: Theme.Spacing.section
+        ) {
+            ForEach(0..<6, id: \.self) { _ in
+                HStack(spacing: Theme.Spacing.component) {
+                    SkeletonView(cornerRadius: Theme.Radius.standard)
+                        .frame(width: 110, height: 110)
+                    VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                        SkeletonView(cornerRadius: 4).frame(width: 120, height: 14)
+                        SkeletonView(cornerRadius: 4).frame(width: 70, height: 11)
+                        SkeletonView(cornerRadius: 4).frame(width: 160, height: 11)
+                        SkeletonView(cornerRadius: 4).frame(width: 150, height: 11)
+                        SkeletonView(cornerRadius: 4).frame(width: 140, height: 11)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(Theme.Spacing.control)
+                .background(.primary.opacity(0.04),
+                            in: RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("正在加载排行榜")
     }
 }
 

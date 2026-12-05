@@ -23,6 +23,16 @@ struct HomeDiscoverySections: View {
                     HomeLoginPrompt(message: String(localized: "「\(slot.title)」为个性化内容，需登录后查看"))
                         .padding(.horizontal, Theme.Layout.contentInset)
                 } else if model.loadingSlots.contains(slot) {
+                    #if os(iOS)
+                    if slot.showsSongRows {
+                        MusicLibraryLoadingView(rowsPerColumn: songRowLimit, scrollsHorizontally: true,
+                                                showsHorizontalPanel: false,
+                                                horizontalInset: Theme.Layout.trackListInset,
+                                        fixedColumnWidth: Theme.Layout.homeSongColumnWidth)
+                    } else {
+                        coverShelfSkeleton
+                    }
+                    #else
                     if slot == .radios {
                         ProgressView()
                             .frame(maxWidth: .infinity, minHeight: 120)
@@ -33,6 +43,7 @@ struct HomeDiscoverySections: View {
                                                 horizontalInset: Theme.Layout.trackListInset,
                                         fixedColumnWidth: Theme.Layout.homeSongColumnWidth)
                     }
+                    #endif
                 } else if let content = model.contents[slot], !content.isEmpty {
                     contentView(content, slot: slot)
                 } else if !model.failedSlots.contains(slot) {
@@ -96,6 +107,28 @@ struct HomeDiscoverySections: View {
         #else
         3
         #endif
+    }
+
+    /// Playlist and radio slots load into a cover shelf, so their skeleton
+    /// keeps the shelf's card geometry instead of song rows.
+    private var coverShelfSkeleton: some View {
+        ScenePreservingScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: Theme.Spacing.component) {
+                ForEach(0..<6, id: \.self) { _ in
+                    VStack(alignment: .leading, spacing: Theme.Spacing.small) {
+                        SkeletonView(cornerRadius: HomeLayout.coverCornerRadius)
+                            .aspectRatio(1, contentMode: .fit)
+                        SkeletonView(cornerRadius: 4).frame(height: 14)
+                        SkeletonView(cornerRadius: 4).frame(width: 100, height: 11)
+                    }
+                    .frame(width: HomeLayout.coverSize)
+                }
+            }
+            .padding(.horizontal, Theme.Layout.contentInset)
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("正在加载歌单")
     }
 
     @ViewBuilder
